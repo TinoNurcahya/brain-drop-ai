@@ -65,17 +65,22 @@ const CHAPTER_IDS = [
   "ch-faq",
 ] as const;
 
-// Clockwise elliptical ring around Chapter [02] (ordered 12 o'clock -> clockwise!)
-const CLOCKWISE_ORBIT = [
-  { kind: "photo", src: "/images/preview-notes.jpg", w: 124, h: 90, left: "48%", top: "14%" },
-  { kind: "chip", color: "#e7e72b", w: 36, h: 24, left: "64%", top: "18%" },
-  { kind: "photo", src: "/images/preview-capture.jpg", w: 112, h: 128, left: "76%", top: "33%" },
-  { kind: "chip", color: "#9b8b73", w: 34, h: 24, left: "79%", top: "55%" },
-  { kind: "photo", src: "/images/preview-flashcards.jpg", w: 132, h: 94, left: "69%", top: "76%" },
-  { kind: "chip", color: "#12110e", w: 30, h: 38, left: "51%", top: "84%" },
-  { kind: "photo", src: "/images/preview-dashboard.jpg", w: 126, h: 90, left: "30%", top: "75%" },
-  { kind: "chip", color: "#56544d", w: 38, h: 26, left: "21%", top: "53%" },
-  { kind: "photo", src: "/images/hybrid-overview.jpg", w: 122, h: 88, left: "26%", top: "28%" },
+// 14 organic paired thumbnails & muted chips forming Walton's circular-trail mosaic (angles ordered clockwise)
+const ORBIT_TRAIL = [
+  { kind: "chip", color: "#c29248", w: 28, h: 18, angle: 2.38, radiusMul: 1.02 },
+  { kind: "photo", src: "/images/preview-capture.jpg", w: 68, h: 52, angle: 2.75, radiusMul: 0.96 },
+  { kind: "chip", color: "#9b8b73", w: 24, h: 16, angle: 3.16, radiusMul: 1.05 },
+  { kind: "photo", src: "/images/preview-notes.jpg", w: 72, h: 54, angle: 3.56, radiusMul: 0.94 },
+  { kind: "photo", src: "/images/hybrid-overview.jpg", w: 56, h: 44, angle: 3.82, radiusMul: 1.06 },
+  { kind: "photo", src: "/images/preview-graph.jpg", w: 48, h: 60, angle: 4.46, radiusMul: 0.98 },
+  { kind: "photo", src: "/images/preview-flashcards.jpg", w: 76, h: 56, angle: 4.82, radiusMul: 0.93 },
+  { kind: "chip", color: "#e7e72b", w: 28, h: 18, angle: 5.28, radiusMul: 1.04 },
+  { kind: "photo", src: "/images/preview-dashboard.jpg", w: 72, h: 54, angle: 5.88, radiusMul: 0.96 },
+  { kind: "photo", src: "/images/preview-capture.jpg", w: 60, h: 46, angle: 6.18, radiusMul: 1.03 },
+  { kind: "chip", color: "#56544d", w: 22, h: 28, angle: 6.72, radiusMul: 1.01 },
+  { kind: "photo", src: "/images/preview-notes.jpg", w: 64, h: 48, angle: 7.22, radiusMul: 0.95 },
+  { kind: "photo", src: "/images/preview-graph.jpg", w: 54, h: 42, angle: 7.52, radiusMul: 1.06 },
+  { kind: "photo", src: "/images/preview-flashcards.jpg", w: 66, h: 50, angle: 7.98, radiusMul: 0.97 },
 ] as const;
 
 export function ExperimentLanding() {
@@ -243,7 +248,150 @@ export function ExperimentLanding() {
     if (reduced) return;
 
     const ctx = gsap.context(() => {
-      // 1. Z-Depth Hero + Bridge + Manifesto floating parallax layers
+      // 1A. Chapter [01] Hero Scroll Choreography (Locked during Phase 1 -> Text rises during Phase 2 diagonal cluster)
+      const heroPinWrap = document.querySelector<HTMLElement>(".wf-hero-pin-wrap");
+      if (heroPinWrap) {
+        const heroH1 = heroPinWrap.querySelector<HTMLElement>(".wf-hero-h1");
+        // Phase 1: Left sweeps far rightward (+190..+280px), Right holds longer then nudges left-up
+        const p1Config = [
+          { sel: ".hb-3", start: 0.0, end: 0.24, tx: 280, ty: -85 },
+          { sel: ".hf-2", start: 0.04, end: 0.28, tx: 230, ty: -75 },
+          { sel: ".hc-1", start: 0.08, end: 0.32, tx: 190, ty: -65 },
+          { sel: ".hb-1", start: 0.12, end: 0.36, tx: 210, ty: -55 },
+          { sel: ".hf-1", start: 0.2, end: 0.44, tx: -32, ty: -65 },
+          { sel: ".hf-3", start: 0.26, end: 0.49, tx: -48, ty: -75 },
+          { sel: ".hc-2", start: 0.31, end: 0.53, tx: -36, ty: -55 },
+          { sel: ".hb-2", start: 0.35, end: 0.56, tx: -58, ty: -60 },
+        ];
+        const p1Items = p1Config
+          .map((cfg) => ({ ...cfg, el: heroPinWrap.querySelector<HTMLElement>(cfg.sel) }))
+          .filter((item): item is typeof item & { el: HTMLElement } => Boolean(item.el));
+        const p1Els = p1Items.map((i) => i.el);
+        const p2Els = Array.from(heroPinWrap.querySelectorAll<HTMLElement>(".wf-hero-p2-item"));
+
+        const applyHero = (p: number) => {
+          // Gentle rise during Phase 2 while staying sharp (scale/fade runs ONLY after unpin!)
+          const riseP = invLerp(0.42, 1.0, p);
+          if (heroH1) {
+            heroH1.style.transform = `translate3d(0, ${(-60 * riseP).toFixed(1)}px, 0)`;
+          }
+
+          // Phase 1 (0.00 -> 0.54): Collective curve flow + staggered 1-by-1 shrink
+          const flow1 = invLerp(0, 0.54, p);
+          p1Items.forEach(({ el, start, end, tx, ty }) => {
+            const arcX = tx * Math.pow(flow1, tx > 0 ? 1.08 : 0.95);
+            const arcY = ty * flow1;
+            const shrinkP = easeInOutCubic(invLerp(start, end, p));
+            const scale = 1 - shrinkP;
+            const alpha = Math.max(0, 1 - invLerp(0.45, 1.0, shrinkP));
+
+            el.style.transform = `translate3d(${arcX.toFixed(1)}px, ${arcY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+            el.style.opacity = alpha.toFixed(3);
+          });
+
+          // Phase 2 (0.42 -> 0.98): Blooms behind WHERE and scrolls gently alongside headline
+          const p2Config = [
+            { start: 0.42, end: 0.56 },
+            { start: 0.47, end: 0.62 },
+            { start: 0.53, end: 0.68 },
+            { start: 0.59, end: 0.74 },
+            { start: 0.65, end: 0.8 },
+            { start: 0.71, end: 0.86 },
+            { start: 0.77, end: 0.92 },
+            { start: 0.83, end: 0.98 },
+          ];
+          p2Els.forEach((el, idx) => {
+            const cfg = p2Config[idx];
+            if (!cfg) return;
+            const bloomP = easeOutCubic(invLerp(cfg.start, cfg.end, p));
+            const driftX = 24 * (1 - bloomP);
+            const driftY = -55 * riseP;
+            el.style.transform = `translate3d(${driftX.toFixed(1)}px, ${driftY.toFixed(1)}px, 0) scale(${bloomP.toFixed(3)})`;
+            el.style.opacity = bloomP.toFixed(3);
+          });
+        };
+
+        // Post-unpin exit: scale (1 -> 0.75) & fade (1 -> 0) right above stem arrow + [01]
+        const h1ExitWrap = heroPinWrap.querySelector<HTMLElement>(".wf-hero-h1-exit");
+        if (h1ExitWrap) {
+          gsap.fromTo(
+            h1ExitWrap,
+            { scale: 1, opacity: 1 },
+            {
+              scale: 0.75,
+              opacity: 0,
+              ease: "none",
+              transformOrigin: "50% 50%",
+              scrollTrigger: {
+                trigger: heroPinWrap,
+                start: "bottom bottom",
+                end: "bottom 15%",
+                scrub: 0.25,
+              },
+            }
+          );
+        }
+
+        // Dynamic plumb-line stem stretch (56px -> 156px) directly below ROOT
+        const stemBar = document.querySelector<HTMLElement>(".wf-stem-bar");
+        if (stemBar) {
+          gsap.fromTo(
+            stemBar,
+            { height: 56 },
+            {
+              height: 156,
+              ease: "none",
+              scrollTrigger: {
+                trigger: stemBar,
+                start: "top 92%",
+                end: "top 48%",
+                scrub: 0.25,
+              },
+            }
+          );
+        }
+
+        let introDone = window.scrollY > 24;
+        let introTween: gsap.core.Tween | null = null;
+
+        if (!introDone) {
+          // Hide Phase 1 images until WHERE / IDEAS / TAKE / ROOT finishes its CarveText entrance
+          gsap.set(p1Els, { x: -24, y: 18, scale: 0, opacity: 0 });
+          introTween = gsap.to(p1Els, {
+            x: 0,
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.68,
+            stagger: 0.075,
+            delay: 0.96,
+            ease: "power3.out",
+            onComplete: () => {
+              introDone = true;
+            },
+          });
+        } else {
+          applyHero(0);
+        }
+
+        ScrollTrigger.create({
+          trigger: heroPinWrap,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: 0.08,
+          onUpdate: (self) => {
+            if (!introDone && self.progress > 0.004) {
+              introTween?.kill();
+              introDone = true;
+            }
+            if (introDone) {
+              applyHero(self.progress);
+            }
+          },
+        });
+      }
+
+      // 1B. Bridge + Manifesto floating parallax layers
       root.querySelectorAll<HTMLElement>("[data-speed-y]").forEach((el) => {
         const speed = Number(el.dataset.speedY || -40);
         gsap.fromTo(
@@ -278,41 +426,77 @@ export function ExperimentLanding() {
         });
       });
 
-      // 3A. Chapter [02] Section A: Clockwise Orbital Ring Pop-In -> Gentle Fade Out
+      // 3A. Chapter [02] Section A: Authentic Walton Circular-Trail Orbit (180° Spin + Counter-Rotation + 2.15× Radial Burst)
       const orbitalSec = orbitalSecRef.current;
       if (orbitalSec) {
+        const ringEl = orbitalSec.querySelector<HTMLElement>(".wf-orbit-ring");
         const items = Array.from(orbitalSec.querySelectorAll<HTMLElement>(".wf-orbit-item"));
         const inner = orbitalSec.querySelector<HTMLElement>(".wf-orbital-stage");
 
         const applyOrbital = (p: number) => {
-          const fadeOut = 1 - easeInOutCubic(invLerp(0.74, 0.98, p));
-          if (inner) {
-            inner.style.opacity = fadeOut.toFixed(3);
+          const w = ringEl?.offsetWidth || window.innerWidth;
+          const h = ringEl?.offsetHeight || window.innerHeight;
+          const cx = w / 2;
+          const cy = h / 2;
+          const baseR = Math.min(w * 0.36, h * 0.34);
+
+          // 0.00 -> 0.66: Entire ring container spins +180deg clockwise while items counter-rotate -180deg to stay upright
+          const spinP = easeOutCubic(invLerp(0.0, 0.66, p));
+          const ringDeg = 180 * spinP;
+          if (ringEl) {
+            ringEl.style.transform = `rotate(${ringDeg.toFixed(2)}deg)`;
           }
+
+          // 0.72 -> 1.00: Radial outward expansion (1x -> 2.15x radius), scale (1 -> 1.38), and smooth dissolve
+          const burstP = invLerp(0.72, 1.0, p);
+          const burstEase = Math.pow(burstP, 2);
+          const rMultiplier = 1 + 1.15 * burstEase;
+          const burstAlpha = 1 - easeInOutCubic(invLerp(0.76, 0.99, p));
+
+          if (inner) {
+            inner.style.opacity = (1 - easeInOutCubic(invLerp(0.88, 1.0, p))).toFixed(3);
+          }
+
+          const count = Math.max(1, items.length);
           items.forEach((item, idx) => {
-            const start = 0.04 + (idx / items.length) * 0.46;
-            const localP = easeOutCubic(invLerp(start, start + 0.14, p));
-            item.style.opacity = localP.toFixed(3);
-            const scale = 0.72 + 0.28 * localP;
-            item.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+            const spec = ORBIT_TRAIL[idx];
+            if (!spec) return;
+
+            // Staggered clockwise arc spiral entrance (starts slightly behind angle - 0.35 rad)
+            const start = (idx / count) * 0.44;
+            const end = start + 0.16;
+            const enterP = easeOutCubic(invLerp(start, end, p));
+
+            const curAngle = spec.angle - 0.35 * (1 - enterP);
+            const curRadius = baseR * spec.radiusMul * rMultiplier;
+            const x = cx + Math.cos(curAngle) * curRadius;
+            const y = cy + Math.sin(curAngle) * curRadius;
+
+            const scale = enterP * (1 + 0.38 * burstEase);
+            const alpha = Math.min(enterP, burstAlpha);
+
+            item.style.opacity = alpha.toFixed(3);
+            item.style.zIndex = String(count - idx);
+            item.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${(-ringDeg).toFixed(2)}deg) scale(${scale.toFixed(3)})`;
           });
         };
 
         applyOrbital(0);
         ScrollTrigger.create({
           trigger: orbitalSec,
-          start: "top top",
+          start: "top 68%",
           end: "bottom bottom",
-          scrub: 0.35,
+          scrub: 0.1,
+          invalidateOnRefresh: true,
           onUpdate: (self) => applyOrbital(self.progress),
         });
       }
 
-      // 3B. Chapter [02] Section B: Authentic Walton Single-Sticky Fullscreen Portal
-      // - EVERY slide expands symmetrically from the center via clip-path: inset(var(--cy) var(--cx) var(--cy) var(--cx))!
-      // - Zero horizontal/vertical wipe cuts ("bukan malah di timpa di belakang").
-      // - Outgoing diagram & text fade out BEFORE incoming slide expands; incoming diagram & text
-      //   appear ONLY after 100% fullscreen!
+      // 3B. Chapter [02] Section B: Single-Sticky Fullscreen Portal
+      // - Slide 1 expands symmetrically from center portrait -> 100% fullscreen.
+      // - Slide 2 & Slide 3 transition via stationary bottom-to-top wipe
+      //   clip-path: inset(var(--wipe) 0% 0% 0%) (matching Chapter [03]), with
+      //   outgoing UI faded out prior to the wipe and incoming UI revealed only at 100%.
       const cineEl = cinePortalRef.current;
       if (cineEl) {
         const s1 = cineEl.querySelector<HTMLElement>(".wf-cine-slide.is-s1");
@@ -325,21 +509,15 @@ export function ExperimentLanding() {
           const startCx = isMobile ? 16.5 : 40.5;
 
           // -----------------------------------------------------------------
-          // SLIDE 1: Expand from Center Portrait Frame -> Fullscreen Hold
+          // SLIDE 1: Center Portrait Expand -> Fullscreen Hold -> UI Fade Out
           // -----------------------------------------------------------------
-          // 0.00 -> 0.20: Expand from center card to fullscreen
           const s1ExpandP = easeInOutCubic(invLerp(0.0, 0.2, p));
           const s1Cy = startCy * (1 - s1ExpandP);
           const s1Cx = startCx * (1 - s1ExpandP);
 
-          // 0.20 -> 0.32: UI & SVG draw enter after 100% fullscreen
-          const s1UiIn = easeOutCubic(invLerp(0.2, 0.31, p));
-          // 0.38 -> 0.44: UI gracefully fades out before Slide 2 expands
-          const s1UiOut = 1 - easeInOutCubic(invLerp(0.38, 0.44, p));
+          const s1UiIn = easeOutCubic(invLerp(0.2, 0.3, p));
+          const s1UiOut = 1 - easeInOutCubic(invLerp(0.36, 0.42, p));
           const s1UiAlpha = Math.min(s1UiIn, s1UiOut);
-
-          // 0.44 -> 0.62: Slide 1 recedes slightly (1.0 -> 0.95) as Slide 2 expands over it
-          const s1Scale = 1 - 0.05 * easeInOutCubic(invLerp(0.44, 0.62, p));
 
           if (s1) {
             s1.style.setProperty("--cy", `${s1Cy.toFixed(3)}%`);
@@ -347,51 +525,31 @@ export function ExperimentLanding() {
             s1.style.setProperty("--ui-alpha", s1UiAlpha.toFixed(3));
             s1.style.setProperty("--ui-y", `${((1 - s1UiIn) * 26).toFixed(1)}px`);
             s1.style.setProperty("--draw", s1UiIn.toFixed(3));
-            s1.style.setProperty("--scale", s1Scale.toFixed(3));
           }
 
           // -----------------------------------------------------------------
-          // SLIDE 2: Symmetric Clip-Path Expand from Center -> Fullscreen
+          // SLIDE 2: Stationary Bottom-to-Top Wipe (over stationary Slide 1)
           // -----------------------------------------------------------------
-          const s2Active = p >= 0.42;
-          const s2ExpandP = easeInOutCubic(invLerp(0.44, 0.62, p));
-          const s2Cy = startCy * (1 - s2ExpandP);
-          const s2Cx = startCx * (1 - s2ExpandP);
-
-          // 0.62 -> 0.72: Slide 2 UI & SVG draw enter after 100% fullscreen
-          const s2UiIn = easeOutCubic(invLerp(0.62, 0.71, p));
-          // 0.76 -> 0.82: Slide 2 UI gracefully fades out before Slide 3 expands
-          const s2UiOut = 1 - easeInOutCubic(invLerp(0.76, 0.82, p));
+          const s2WipeP = easeInOutCubic(invLerp(0.42, 0.58, p));
+          const s2UiIn = easeOutCubic(invLerp(0.58, 0.67, p));
+          const s2UiOut = 1 - easeInOutCubic(invLerp(0.72, 0.78, p));
           const s2UiAlpha = Math.min(s2UiIn, s2UiOut);
 
-          // 0.82 -> 0.94: Slide 2 recedes slightly (1.0 -> 0.95) as Slide 3 expands over it
-          const s2Scale = 1 - 0.05 * easeInOutCubic(invLerp(0.82, 0.94, p));
-
           if (s2) {
-            s2.style.opacity = s2Active ? "1" : "0";
-            s2.style.setProperty("--cy", `${s2Cy.toFixed(3)}%`);
-            s2.style.setProperty("--cx", `${s2Cx.toFixed(3)}%`);
+            s2.style.setProperty("--wipe", `${((1 - s2WipeP) * 100).toFixed(3)}%`);
             s2.style.setProperty("--ui-alpha", s2UiAlpha.toFixed(3));
             s2.style.setProperty("--ui-y", `${((1 - s2UiIn) * 26).toFixed(1)}px`);
             s2.style.setProperty("--draw", s2UiIn.toFixed(3));
-            s2.style.setProperty("--scale", s2Scale.toFixed(3));
           }
 
           // -----------------------------------------------------------------
-          // SLIDE 3: Symmetric Clip-Path Expand from Center -> Fullscreen
+          // SLIDE 3: Stationary Bottom-to-Top Wipe (over stationary Slide 2)
           // -----------------------------------------------------------------
-          const s3Active = p >= 0.8;
-          const s3ExpandP = easeInOutCubic(invLerp(0.82, 0.94, p));
-          const s3Cy = startCy * (1 - s3ExpandP);
-          const s3Cx = startCx * (1 - s3ExpandP);
-
-          // 0.94 -> 1.00: Slide 3 UI & SVG draw enter after 100% fullscreen
-          const s3UiIn = easeOutCubic(invLerp(0.94, 0.99, p));
+          const s3WipeP = easeInOutCubic(invLerp(0.78, 0.92, p));
+          const s3UiIn = easeOutCubic(invLerp(0.92, 1.0, p));
 
           if (s3) {
-            s3.style.opacity = s3Active ? "1" : "0";
-            s3.style.setProperty("--cy", `${s3Cy.toFixed(3)}%`);
-            s3.style.setProperty("--cx", `${s3Cx.toFixed(3)}%`);
+            s3.style.setProperty("--wipe", `${((1 - s3WipeP) * 100).toFixed(3)}%`);
             s3.style.setProperty("--ui-alpha", s3UiIn.toFixed(3));
             s3.style.setProperty("--ui-y", `${((1 - s3UiIn) * 26).toFixed(1)}px`);
             s3.style.setProperty("--draw", s3UiIn.toFixed(3));
@@ -450,17 +608,27 @@ export function ExperimentLanding() {
         });
       }
 
-      // 5. Chapter [04] Staggered 1:1 Square Data Cards — Live SVG Stroke-Draw on Scroll
+      // 5. Chapter [04] Staggered 1:1 Square Data Cards — Walton clip-path inset(25% -> 0%) Reveal + SVG Draw
       root.querySelectorAll<HTMLElement>(".wf-square-card").forEach((card) => {
-        card.style.setProperty("--draw", "0");
+        const applyCard = (p: number) => {
+          const revealP = easeInOutCubic(invLerp(0.0, 0.55, p));
+          const insetPct = (1 - revealP) * 25;
+          const uiP = easeOutCubic(invLerp(0.45, 0.92, p));
+          const drawP = easeOutCubic(invLerp(0.5, 1.0, p));
+
+          card.style.setProperty("--clip", `${insetPct.toFixed(2)}%`);
+          card.style.setProperty("--card-ui", uiP.toFixed(3));
+          card.style.setProperty("--card-y", `${((1 - uiP) * 18).toFixed(1)}px`);
+          card.style.setProperty("--draw", drawP.toFixed(3));
+        };
+
+        applyCard(0);
         ScrollTrigger.create({
           trigger: card,
-          start: "top 82%",
-          end: "top 32%",
-          scrub: 0.4,
-          onUpdate: (self) => {
-            card.style.setProperty("--draw", easeOutCubic(self.progress).toFixed(3));
-          },
+          start: "top 95%",
+          end: "top 38%",
+          scrub: 0.15,
+          onUpdate: (self) => applyCard(self.progress),
         });
       });
     }, root);
@@ -499,83 +667,98 @@ export function ExperimentLanding() {
       <div id="wf-content" ref={curtainRef} className="wf-main-curtain">
         {/* CHAPTER 01 — MULTI-PLANE Z-DEPTH TYPOGRAPHY SANDWICH HERO */}
         <section id="ch-hero" className="wf-hero" aria-labelledby="wf-hero-h1">
-          <div className="wf-hero-stage">
-            <div className="wf-hero-plane is-back" aria-hidden="true">
-              <figure className="wf-float-frame hb-1" data-speed-y="-55">
-                <img src="/images/preview-notes.jpg" alt="" width={360} height={260} decoding="async" />
-              </figure>
-              <figure className="wf-float-frame hb-2" data-speed-y="-38">
-                <img src="/images/hybrid-overview.jpg" alt="" width={320} height={220} decoding="async" />
-              </figure>
-              <figure className="wf-float-frame hb-3" data-speed-y="-65">
-                <img src="/images/preview-dashboard.jpg" alt="" width={280} height={200} decoding="async" />
-              </figure>
-              <span className="wf-swatch-chip hc-1" data-speed-y="-30" />
-              <span className="wf-swatch-chip hc-2" data-speed-y="-48" />
-            </div>
+          <div className="wf-hero-pin-wrap">
+            <div className="wf-hero-sticky">
+              <div className="wf-hero-stage">
+                <div className="wf-hero-plane is-back" aria-hidden="true">
+                  <figure className="wf-float-frame hb-1">
+                    <img src="/images/preview-notes.jpg" alt="" width={360} height={260} decoding="async" />
+                  </figure>
+                  <figure className="wf-float-frame hb-2">
+                    <img src="/images/hybrid-overview.jpg" alt="" width={320} height={220} decoding="async" />
+                  </figure>
+                  <figure className="wf-float-frame hb-3">
+                    <img src="/images/preview-dashboard.jpg" alt="" width={280} height={200} decoding="async" />
+                  </figure>
+                  <span className="wf-swatch-chip hc-1" />
+                  <span className="wf-swatch-chip hc-2" />
+                </div>
 
-            <h1 id="wf-hero-h1" className="wf-hero-h1">
-              {c.hero.lines.map((line, i) => (
-                <span key={`${line}-${i}`} className="wf-hero-line">
-                  <CarveText
-                    text={line}
-                    active={heroReady}
-                    delayMs={50 + i * 95}
-                    stepMs={26}
-                    durationMs={820}
-                    slidePx={-80}
-                  />
-                  {i < c.hero.lines.length - 1 ? " " : ""}
-                </span>
-              ))}
-            </h1>
+                <div className="wf-hero-h1-exit">
+                  <h1 id="wf-hero-h1" className="wf-hero-h1">
+                    {c.hero.lines.map((line, i) => (
+                      <span key={`${line}-${i}`} className="wf-hero-line">
+                        <CarveText
+                          text={line}
+                          active={heroReady}
+                          delayMs={50 + i * 95}
+                          stepMs={26}
+                          durationMs={820}
+                          slidePx={-80}
+                        />
+                        {i < c.hero.lines.length - 1 ? " " : ""}
+                      </span>
+                    ))}
+                  </h1>
+                </div>
 
-            <div className="wf-hero-plane is-front" aria-hidden="true">
-              <figure className="wf-float-frame hf-1" data-speed-y="-115">
-                <img
-                  src="/images/preview-capture.jpg"
-                  alt=""
-                  width={480}
-                  height={340}
-                  fetchPriority="high"
-                  decoding="async"
-                />
-              </figure>
-              <figure className="wf-float-frame hf-2" data-speed-y="-90">
-                <img src="/images/preview-graph.jpg" alt="" width={340} height={240} decoding="async" />
-              </figure>
-              <figure className="wf-float-frame hf-3" data-speed-y="-130">
-                <img src="/images/preview-flashcards.jpg" alt="" width={310} height={225} decoding="async" />
-              </figure>
+                <div className="wf-hero-plane is-front" aria-hidden="true">
+                  <figure className="wf-float-frame hf-1">
+                    <img
+                      src="/images/preview-capture.jpg"
+                      alt=""
+                      width={480}
+                      height={340}
+                      fetchPriority="high"
+                      decoding="async"
+                    />
+                  </figure>
+                  <figure className="wf-float-frame hf-2">
+                    <img src="/images/preview-graph.jpg" alt="" width={340} height={240} decoding="async" />
+                  </figure>
+                  <figure className="wf-float-frame hf-3">
+                    <img src="/images/preview-flashcards.jpg" alt="" width={310} height={225} decoding="async" />
+                  </figure>
+                </div>
+
+                {/* Phase 2 Back Plane (z-index 1: all Phase 2 elements behind rising headline, spread high at top) */}
+                <div className="wf-hero-plane is-phase2-back" aria-hidden="true">
+                  <span className="wf-swatch-chip wf-hero-p2-item hp2-c1" />
+                  <figure className="wf-float-frame wf-hero-p2-item hp2-1">
+                    <img src="/images/preview-notes.jpg" alt="" width={180} height={135} decoding="async" />
+                  </figure>
+                  <figure className="wf-float-frame wf-hero-p2-item hp2-2">
+                    <img src="/images/preview-graph.jpg" alt="" width={320} height={240} decoding="async" />
+                  </figure>
+                  <figure className="wf-float-frame wf-hero-p2-item hp2-3">
+                    <img src="/images/hybrid-overview.jpg" alt="" width={600} height={375} decoding="async" />
+                  </figure>
+                  <figure className="wf-float-frame wf-hero-p2-item hp2-4">
+                    <img src="/images/preview-flashcards.jpg" alt="" width={340} height={212} decoding="async" />
+                  </figure>
+                  <figure className="wf-float-frame wf-hero-p2-item hp2-5">
+                    <img src="/images/preview-dashboard.jpg" alt="" width={350} height={220} decoding="async" />
+                  </figure>
+                  <figure className="wf-float-frame wf-hero-p2-item hp2-6">
+                    <img src="/images/preview-capture.jpg" alt="" width={180} height={135} decoding="async" />
+                  </figure>
+                  <span className="wf-swatch-chip wf-hero-p2-item hp2-c2" />
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="wf-container wf-hero-foot">
-            <p className="wf-serif-lead">{c.hero.lead}</p>
-            <div className="wf-hero-cta-wrap">
-              <ConjoinedLink href="/notes" label={c.hero.cta} variant="ink" />
-            </div>
-            <span className="wf-scroll-caption">{c.hero.scrollNote}</span>
-
-            <div className="wf-stem-wrap" aria-hidden="true">
-              <svg width="16" height="176" viewBox="0 0 16 176" fill="none">
-                <path d="M 4 2 L 12 2 L 8 8 Z" fill="currentColor" />
-                <line
-                  x1="8"
-                  y1="10"
-                  x2="8"
-                  y2="168"
-                  stroke="currentColor"
-                  strokeWidth="1.15"
-                  className="wf-stem-line"
-                />
-                <circle cx="8" cy="170" r="3" fill="currentColor" />
-              </svg>
+          {/* Clean Walton Sightline: ROOT -> Growing Stem (▼ | ●) -> [ 01 ] */}
+          <div className="wf-container wf-hero-stem-bridge" aria-hidden="true">
+            <div className="wf-stem-arrow">
+              <span className="wf-stem-tri" />
+              <span className="wf-stem-bar" />
+              <span className="wf-stem-dot" />
             </div>
           </div>
         </section>
 
-        {/* EDITORIAL THESIS BRIDGE [ 01 ] */}
+        {/* EDITORIAL THESIS BRIDGE [ 01 ] + Relocated Opening CTA */}
         <section className="wf-thesis-sec" aria-label="Editorial thesis">
           <div className="wf-container wf-thesis-inner">
             <span className="wf-coord">{c.thesis.index}</span>
@@ -585,6 +768,10 @@ export function ExperimentLanding() {
               {c.thesis.leadB}
             </h2>
             <p className="wf-body-max">{c.thesis.sub}</p>
+            <div className="wf-thesis-cta">
+              <p className="wf-serif-lead">{c.hero.lead}</p>
+              <ConjoinedLink href="/notes" label={c.hero.cta} variant="ink" />
+            </div>
           </div>
         </section>
 
@@ -598,13 +785,11 @@ export function ExperimentLanding() {
             <div className="wf-orbital-sticky">
               <div className="wf-orbital-stage">
                 <div className="wf-orbit-ring" aria-hidden="true">
-                  {CLOCKWISE_ORBIT.map((item, idx) => (
+                  {ORBIT_TRAIL.map((item, idx) => (
                     <div
                       key={idx}
                       className={`wf-orbit-item is-${item.kind}`}
                       style={{
-                        left: item.left,
-                        top: item.top,
                         width: `${item.w}px`,
                         height: `${item.h}px`,
                         backgroundColor: item.kind === "chip" ? item.color : undefined,

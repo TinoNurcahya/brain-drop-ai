@@ -776,8 +776,29 @@
 /* ---------- CHAPTER 01: Z-DEPTH TYPOGRAPHY SANDWICH HERO (Sharp 0px Frames) ---------- */
 .wf-hero {
   position: relative;
-  padding-top: clamp(4.5rem, 6.2vw, 5.4rem);
   padding-bottom: 1.5rem;
+}
+
+.wf-hero-pin-wrap {
+  position: relative;
+  height: 155svh;
+}
+
+.wf-hero-h1-exit {
+  position: relative;
+  z-index: 3;
+  will-change: transform, opacity;
+}
+
+.wf-hero-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: clamp(3.5rem, 5vw, 4.5rem);
+  overflow: hidden;
 }
 
 .wf-hero-stage {
@@ -819,6 +840,67 @@
 }
 .wf-hero-plane.is-back { z-index: 1; }
 .wf-hero-plane.is-front { z-index: 5; }
+.wf-hero-plane.is-phase2-back { z-index: 1; }
+
+.wf-hero-p2-item {
+  opacity: 0;
+  transform: scale(0);
+  will-change: transform, opacity;
+}
+
+/* Phase 2: All elements behind headline (z-index 1), stopping cleanly across the middle of WHERE */
+.wf-swatch-chip.hp2-c1 {
+  position: absolute;
+  top: -22%;
+  right: 10%;
+  width: 32px;
+  height: 22px;
+  background: var(--wf-chip-slate);
+}
+.wf-float-frame.hp2-1 {
+  top: -19%;
+  right: 16%;
+  width: clamp(64px, 6vw, 88px);
+  aspect-ratio: 4 / 3;
+}
+.wf-float-frame.hp2-2 {
+  top: -15%;
+  right: 25%;
+  width: clamp(104px, 11vw, 158px);
+  aspect-ratio: 4 / 3;
+}
+.wf-float-frame.hp2-3 {
+  top: -18%;
+  left: 39%;
+  width: clamp(160px, 20vw, 288px);
+  aspect-ratio: 16 / 10;
+}
+.wf-float-frame.hp2-4 {
+  top: -14%;
+  left: 22%;
+  width: clamp(104px, 11vw, 162px);
+  aspect-ratio: 16 / 10;
+}
+.wf-float-frame.hp2-5 {
+  top: -10%;
+  left: 31%;
+  width: clamp(106px, 11.5vw, 168px);
+  aspect-ratio: 16 / 10;
+}
+.wf-float-frame.hp2-6 {
+  top: -7%;
+  left: 11%;
+  width: clamp(64px, 6vw, 88px);
+  aspect-ratio: 4 / 3;
+}
+.wf-swatch-chip.hp2-c2 {
+  position: absolute;
+  top: -5%;
+  left: 17%;
+  width: 28px;
+  height: 18px;
+  background: var(--wf-lime);
+}
 
 .wf-float-frame {
   position: absolute;
@@ -836,22 +918,41 @@
   display: block;
 }
 
+/* Tight Diagonal S-Curve Cluster across Typography (Zero scattered corner gaps) */
+.wf-float-frame.hb-3 {
+  bottom: 6%;
+  left: 19%;
+  width: clamp(68px, 6.4vw, 92px);
+  aspect-ratio: 4 / 3;
+}
+.wf-float-frame.hf-2 {
+  bottom: 34%;
+  left: 22%;
+  width: clamp(92px, 10vw, 144px);
+  aspect-ratio: 16 / 10;
+}
 .wf-float-frame.hb-1 {
-  top: 6%;
-  left: 7%;
-  width: clamp(92px, 12.5vw, 178px);
+  bottom: 17%;
+  left: 31%;
+  width: clamp(120px, 14.5vw, 212px);
+  aspect-ratio: 16 / 10;
+}
+.wf-float-frame.hf-1 {
+  top: 21%;
+  left: 40%;
+  width: clamp(180px, 24vw, 345px);
+  aspect-ratio: 16 / 10;
+}
+.wf-float-frame.hf-3 {
+  bottom: 21%;
+  right: 25%;
+  width: clamp(110px, 12.5vw, 180px);
   aspect-ratio: 4 / 3;
 }
 .wf-float-frame.hb-2 {
-  top: 9%;
-  right: 8%;
-  width: clamp(90px, 11.5vw, 166px);
-  aspect-ratio: 16 / 11;
-}
-.wf-float-frame.hb-3 {
-  bottom: 6%;
-  left: 6%;
-  width: clamp(86px, 10.5vw, 150px);
+  top: 10%;
+  right: 24%;
+  width: clamp(66px, 6.4vw, 92px);
   aspect-ratio: 4 / 3;
 }
 
@@ -861,62 +962,59 @@
   border-radius: 0;
 }
 .wf-swatch-chip.hc-1 {
-  top: 2%;
-  right: 5%;
-  width: 40px;
-  height: 26px;
+  bottom: 13%;
+  left: 26%;
+  width: 28px;
+  height: 18px;
   background: var(--wf-lime);
 }
 .wf-swatch-chip.hc-2 {
-  bottom: 14%;
-  right: 33%;
-  width: 32px;
-  height: 22px;
+  top: 4%;
+  right: 18%;
+  width: clamp(32px, 3.2vw, 48px);
+  height: clamp(22px, 2.2vw, 32px);
   background: var(--wf-chip-stone);
 }
 
-.wf-float-frame.hf-1 {
-  top: 26%;
-  left: 59%;
-  width: clamp(130px, 16.5vw, 236px);
-  aspect-ratio: 16 / 11;
-}
-.wf-float-frame.hf-2 {
-  bottom: 18%;
-  left: 19%;
-  width: clamp(112px, 14.5vw, 208px);
-  aspect-ratio: 16 / 10;
-}
-.wf-float-frame.hf-3 {
-  bottom: 8%;
-  right: 11%;
-  width: clamp(108px, 13.5vw, 192px);
-  aspect-ratio: 4 / 3;
+/* Clean Walton Sightline: ROOT -> Growing Vertical Stem -> [ 01 ] */
+.wf-hero-stem-bridge {
+  display: flex;
+  justify-content: center;
+  padding-block: 0.75rem 2rem;
 }
 
-.wf-hero-foot {
-  margin-top: clamp(1.25rem, 2.4vw, 2rem);
+.wf-stem-arrow {
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
-  gap: 1.05rem;
-}
-
-.wf-scroll-caption {
-  font-family: var(--wf-mono);
-  font-size: 0.75rem;
-  color: var(--wf-ink-muted);
-}
-
-.wf-stem-wrap {
-  margin-top: 0.25rem;
   color: var(--wf-ink);
+}
+
+.wf-stem-tri {
+  width: 7px;
+  height: 6px;
+  background: currentColor;
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+}
+
+.wf-stem-bar {
+  width: 1px;
+  height: 56px;
+  background: currentColor;
+  will-change: height;
+}
+
+.wf-stem-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 /* ---------- THESIS BRIDGE [ 01 ] ---------- */
 .wf-thesis-sec {
-  padding-block: clamp(4rem, 7vw, 6.5rem);
+  padding-top: 1.5rem;
+  padding-bottom: clamp(4rem, 7vw, 6.25rem);
 }
 
 .wf-thesis-inner {
@@ -932,6 +1030,14 @@
   max-width: 22ch;
 }
 
+.wf-thesis-cta {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+}
+
 /* ==========================================================================
    CHAPTER 02 — SECTION A (CLOCKWISE ORBITAL RING) + BRIDGE +
    SECTION B (SINGLE STICKY 100SVH PORTAL WITH SYMMETRIC & STATIONARY CLIP-PATH)
@@ -940,10 +1046,10 @@
   position: relative;
 }
 
-/* Section A: Pinned Clockwise Orbital Ring */
+/* Section A: Pinned Clockwise Circular-Trail Orbit */
 .wf-orbital-sec {
   position: relative;
-  height: 195vh;
+  height: 230vh;
 }
 
 .wf-orbital-sticky {
@@ -968,12 +1074,16 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 .wf-orbit-item {
   position: absolute;
+  top: 0;
+  left: 0;
   border-radius: 0;
-  transform: translate(-50%, -50%);
+  opacity: 0;
   overflow: hidden;
   will-change: transform, opacity;
 }
@@ -988,7 +1098,7 @@
 .wf-orbital-question {
   position: relative;
   z-index: 4;
-  max-width: 28rem;
+  max-width: 24rem;
   padding-inline: 1.5rem;
   display: flex;
   flex-direction: column;
@@ -1067,7 +1177,7 @@
   background: var(--wf-parchment);
 }
 
-/* All 3 Slides Are Stationary at inset: 0 (Zero translateY, Zero Card Sliding!) */
+/* All 3 Slides Are Stationary at inset: 0 (Zero translateY, Zero scale, Zero Card Sliding!) */
 .wf-cine-slide {
   position: absolute;
   inset: 0;
@@ -1077,15 +1187,10 @@
   flex-direction: column;
   justify-content: space-between;
   color: var(--wf-light);
-  will-change: clip-path, transform, opacity;
-  --cy: 0%;
-  --cx: 0%;
+  will-change: clip-path;
   --ui-alpha: 0;
   --ui-y: 26px;
   --draw: 0;
-  --scale: 1;
-  clip-path: inset(var(--cy) var(--cx) var(--cy) var(--cx));
-  transform: scale(var(--scale, 1));
 }
 
 .wf-cine-slide .wf-cine-diagram-wrap,
@@ -1095,26 +1200,25 @@
   will-change: opacity, transform;
 }
 
-/* Slide 1: Base Portal Layer */
+/* Slide 1: Symmetric Dead-Center Portrait -> 100% Fullscreen */
 .wf-cine-slide.is-s1 {
   z-index: 1;
   --cy: 31.3%;
   --cx: 40.5%;
+  clip-path: inset(var(--cy) var(--cx) var(--cy) var(--cx));
 }
 
-/* Slide 2 & Slide 3: Symmetric Center Clip-Path Expand Portals */
+/* Slide 2 & Slide 3: Stationary Bottom-to-Top Wipe (matching Chapter [03]) */
 .wf-cine-slide.is-s2 {
   z-index: 2;
-  opacity: 0;
-  --cy: 31.3%;
-  --cx: 40.5%;
+  --wipe: 100%;
+  clip-path: inset(var(--wipe) 0% 0% 0%);
 }
 
 .wf-cine-slide.is-s3 {
   z-index: 3;
-  opacity: 0;
-  --cy: 31.3%;
-  --cx: 40.5%;
+  --wipe: 100%;
+  clip-path: inset(var(--wipe) 0% 0% 0%);
 }
 
 /* 100% Opaque Photo Layer (Completely occludes underlying slide's diagram & text!) */
@@ -1425,7 +1529,12 @@
   flex-direction: column;
   justify-content: space-between;
   padding: clamp(1.5rem, 4vw, 2.4rem);
-  --draw: 1;
+  --clip: 25%;
+  --card-ui: 0;
+  --card-y: 18px;
+  --draw: 0;
+  clip-path: inset(var(--clip) var(--clip) var(--clip) var(--clip));
+  will-change: clip-path;
 }
 
 .wf-square-bg {
@@ -1477,6 +1586,14 @@
   flex-direction: column;
   align-items: center;
   gap: 0.55rem;
+  opacity: var(--card-ui, 1);
+  transform: translate3d(0, var(--card-y, 0px), 0);
+  will-change: opacity, transform;
+}
+
+.wf-card-diagram {
+  opacity: var(--card-ui, 1);
+  will-change: opacity;
 }
 
 .wf-square-stat {
@@ -2833,12 +2950,14 @@
     transform: none !important;
     clip-path: none !important;
   }
+  .wf-hero-pin-wrap,
   .wf-orbital-sec,
   .wf-cine-portal,
   .wf-split-sec {
     height: auto;
     padding-block: 3.5rem;
   }
+  .wf-hero-sticky,
   .wf-orbital-sticky,
   .wf-cine-sticky,
   .wf-split-sticky {
@@ -2854,9 +2973,14 @@
     clip-path: none !important;
   }
   .wf-cine-slide.is-s1 .wf-cine-diagram-wrap,
-  .wf-cine-slide.is-s1 .wf-cine-foot {
+  .wf-cine-slide.is-s1 .wf-cine-foot,
+  .wf-square-copy,
+  .wf-card-diagram {
     opacity: 1 !important;
     transform: none !important;
+  }
+  .wf-square-card {
+    clip-path: none !important;
   }
   .wf-split-layer.is-b {
     clip-path: inset(50% 0% 0% 0%) !important;

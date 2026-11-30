@@ -38,8 +38,8 @@
   --wf-chip-slate: #56544d;
 
   /* Typography — Strictly 2 Primary Families + System Monospace for Tech Data */
-  --wf-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
-  --wf-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --wf-serif: "IBM Plex Serif", Georgia, "Times New Roman", serif;
+  --wf-sans: "Mona Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --wf-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* 10-Tier Z-Index Architecture (mirrors Walton scrollytelling layers) */

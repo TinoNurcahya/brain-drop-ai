@@ -886,3 +886,409 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
     },
   },
 };
+
+export interface VaultScenesCopy {
+  capture: {
+    modes: [string, string, string];
+    modeStats: [string, string, string];
+    sourceDomain: string;
+    sourceTitle: string;
+    excerpt: string;
+    voiceTranscript: string;
+    quickDraft: string;
+    tags: string[];
+    savedLabel: string;
+  };
+  notes: {
+    docTitle: string;
+    docMeta: string;
+    docBody: string;
+    docQuote: string;
+    copilotTitle: string;
+    actions: {
+      id: "summarize" | "eli5" | "related";
+      label: string;
+      latency: string;
+      savedNote: string;
+      output: string;
+    }[];
+  };
+  graph: {
+    inspectorLabel: string;
+    clusterLabels: Record<"nano" | "core" | "study", string>;
+    degreeLabel: string;
+    affinityLabel: string;
+    nodes: {
+      id: string;
+      label: string;
+      cluster: "nano" | "core" | "study";
+      x: number;
+      y: number;
+      summary: string;
+      connections: number;
+      affinity: string;
+    }[];
+    edges: [string, string, boolean?][];
+  };
+  flashcards: {
+    boxLabels: [string, string, string];
+    deckMeta: string;
+    frontLabel: string;
+    backLabel: string;
+    flipHint: string;
+    question: string;
+    answer: string;
+    code: string;
+    ratings: [string, string, string];
+    masteryLabel: string;
+  };
+  telemetry: {
+    ratioTitle: string;
+    ratioValue: string;
+    ratioSub: string;
+    localBytesLabel: string;
+    localBytesValue: string;
+    localBytesSub: string;
+    piiStatusLabel: string;
+    piiStatusValue: string;
+    piiStatusSub: string;
+    latencyTitle: string;
+    nanoBarLabel: string;
+    cloudBarLabel: string;
+    heatmapTitle: string;
+    dayPrefix: string;
+    opsSuffix: string;
+    keptSuffix: string;
+  };
+}
+
+export const VAULT_SCENES: Record<Locale, VaultScenesCopy> = {
+  en: {
+    capture: {
+      modes: ["Web clip", "Quick note", "Voice memo"],
+      modeStats: ["21 words · 12ms parse", "18 words · instant local", "00:14 audio · Web Speech API"],
+      sourceDomain: "developer.chrome.com/docs/ai/built-in",
+      sourceTitle: "Running language models inside the browser",
+      excerpt:
+        "On-device models run directly inside browser memory, removing server round-trips and keeping personal drafts private by default.",
+      voiceTranscript:
+        "“Voice note (00:14) — Compare spring attraction against hierarchical trees when organizing dense research notes…”",
+      quickDraft:
+        "Keeping everyday tagging and summaries on the device cuts cloud usage dramatically while feeling instantaneous.",
+      tags: ["browser-ai", "local-first", "research"],
+      savedLabel: "Saved with provenance",
+    },
+    notes: {
+      docTitle: "Hybrid local and cloud reasoning",
+      docMeta: "Edited 2 minutes ago · Local vault",
+      docBody:
+        "Everyday writing, tagging, and summarizing happen locally inside Chrome. Deeper synthesis across long collections is only sent out when you ask.",
+      docQuote:
+        "Before a multi-note request leaves the browser, personal identifiers and credentials are automatically masked.",
+      copilotTitle: "Local Nano assistant",
+      actions: [
+        {
+          id: "summarize",
+          label: "Summarize",
+          latency: "29ms",
+          savedNote: "1.4 KB kept on-device · 0 network calls",
+          output:
+            "Routine reading and writing tasks stay inside browser memory (~29ms), while deeper multi-note synthesis uses sanitized cloud requests.",
+        },
+        {
+          id: "eli5",
+          label: "Simplify",
+          latency: "34ms",
+          savedNote: "1.4 KB kept on-device · 0 network calls",
+          output:
+            "Quick tasks happen privately on your own laptop; when you ask the cloud for heavier help, sensitive details are blacked out first.",
+        },
+        {
+          id: "related",
+          label: "Related notes",
+          latency: "38ms",
+          savedNote: "3 local links matched · IndexedDB",
+          output:
+            "Found 3 connected notes: Browser language models (0.94), Client redaction rules (0.91), and Force-directed layouts (0.86).",
+        },
+      ],
+    },
+    graph: {
+      inspectorLabel: "Hover or select a node to trace its semantic neighbors",
+      clusterLabels: {
+        nano: "On-Device Tier",
+        core: "Hybrid Core",
+        study: "Retention Loop",
+      },
+      degreeLabel: "Edges",
+      affinityLabel: "Affinity",
+      nodes: [
+        {
+          id: "nano",
+          label: "Local Model",
+          cluster: "nano",
+          x: 24,
+          y: 34,
+          summary: "Runs summaries, tags, and note matching inside browser memory.",
+          connections: 4,
+          affinity: "0.96",
+        },
+        {
+          id: "router",
+          label: "Task Router",
+          cluster: "core",
+          x: 50,
+          y: 48,
+          summary: "Keeps private tasks on-device and prepares sanitized cloud requests.",
+          connections: 5,
+          affinity: "0.98",
+        },
+        {
+          id: "pii",
+          label: "Redaction",
+          cluster: "nano",
+          x: 34,
+          y: 74,
+          summary: "Masks emails, keys, phone numbers, IDs, cards, and IP addresses.",
+          connections: 3,
+          affinity: "0.94",
+        },
+        {
+          id: "flash",
+          label: "Cloud Synthesis",
+          cluster: "core",
+          x: 76,
+          y: 28,
+          summary: "Compiles structured research briefs across multiple sanitized notes.",
+          connections: 3,
+          affinity: "0.91",
+        },
+        {
+          id: "srs",
+          label: "Study Deck",
+          cluster: "study",
+          x: 78,
+          y: 72,
+          summary: "Schedules 1-day, 3-day, and 7-day active recall reviews.",
+          connections: 3,
+          affinity: "0.89",
+        },
+        {
+          id: "clipper",
+          label: "Web Clipper",
+          cluster: "nano",
+          x: 16,
+          y: 62,
+          summary: "Saves highlighted passages together with their source page.",
+          connections: 2,
+          affinity: "0.93",
+        },
+      ],
+      edges: [
+        ["clipper", "nano"],
+        ["nano", "router"],
+        ["nano", "pii", true],
+        ["router", "pii"],
+        ["pii", "flash"],
+        ["router", "flash"],
+        ["router", "srs", true],
+        ["flash", "srs"],
+      ],
+    },
+    flashcards: {
+      boxLabels: ["Box 1 · Daily", "Box 2 · 3 days", "Box 3 · Weekly"],
+      deckMeta: "Card 04 / 12 · Browser AI Lifecycle",
+      frontLabel: "Question",
+      backLabel: "Verified Answer",
+      flipHint: "Click or press Space to turn over",
+      question: "How does BrainDrop release browser memory right after a local model finishes?",
+      answer:
+        "Each model session is created for the task at hand and immediately closed inside a finally block with session.destroy().",
+      code: "const s = await window.ai.languageModel.create();\ntry { return await s.prompt(input); }\nfinally { s.destroy(); }",
+      ratings: ["Review again", "Good recall", "Easy"],
+      masteryLabel: "Retention",
+    },
+    telemetry: {
+      ratioTitle: "Handled on device",
+      ratioValue: "88%",
+      ratioSub: "156 local tasks, 21 cloud tasks",
+      localBytesLabel: "Kept on device",
+      localBytesValue: "284.6 KB",
+      localBytesSub: "Never uploaded",
+      piiStatusLabel: "Sensitive fields",
+      piiStatusValue: "Masked",
+      piiStatusSub: "Emails, keys, phones, IDs",
+      latencyTitle: "Average response time",
+      nanoBarLabel: "On device (38ms)",
+      cloudBarLabel: "Cloud synthesis (680ms)",
+      heatmapTitle: "Last 30 days — hover any bar to inspect",
+      dayPrefix: "Day",
+      opsSuffix: "local Nano ops",
+      keptSuffix: "KB kept local",
+    },
+  },
+  id: {
+    capture: {
+      modes: ["Klip web", "Catatan cepat", "Memo suara"],
+      modeStats: ["20 kata · 12ms parse", "18 kata · lokal instan", "00:14 suara · Web Speech API"],
+      sourceDomain: "developer.chrome.com/docs/ai/built-in",
+      sourceTitle: "Menjalankan model bahasa langsung di dalam browser",
+      excerpt:
+        "Model di perangkat bekerja langsung di memori browser, menghapus jeda bolak-balik server dan menjaga draf pribadi tetap aman sejak awal.",
+      voiceTranscript:
+        "“Memo suara (00:14) — Bandingkan gaya tarik pegas dengan struktur pohon untuk merapikan kumpulan catatan riset…”",
+      quickDraft:
+        "Menjalankan penandaan topik dan ringkasan harian di perangkat membuat respons terasa seketika sekaligus hemat kuota cloud.",
+      tags: ["browser-ai", "lokal", "riset"],
+      savedLabel: "Tersimpan beserta sumber",
+    },
+    notes: {
+      docTitle: "Penalaran lokal dan cloud yang seimbang",
+      docMeta: "Diedit 2 menit lalu · Vault lokal",
+      docBody:
+        "Menulis, memberi tag, dan meringkas bacaan berjalan lokal di dalam Chrome. Sintesis panjang lintas-catatan hanya dikirim saat kamu memintanya.",
+      docQuote:
+        "Sebelum permintaan lintas-catatan keluar dari browser, alamat email, nomor kontak, dan kunci rahasia disensor otomatis.",
+      copilotTitle: "Asisten Nano lokal",
+      actions: [
+        {
+          id: "summarize",
+          label: "Ringkas",
+          latency: "29ms",
+          savedNote: "1.4 KB tetap lokal · 0 panggilan jaringan",
+          output:
+            "Tugas baca-tulis harian diproses di memori browser (~29ms), sedangkan sintesis lintas-catatan memakai permintaan cloud yang telah disensor.",
+        },
+        {
+          id: "eli5",
+          label: "Sederhanakan",
+          latency: "34ms",
+          savedNote: "1.4 KB tetap lokal · 0 panggilan jaringan",
+          output:
+            "Pekerjaan cepat selesai langsung di laptopmu; saat kamu butuh bantuan cloud untuk merangkum banyak bahan, data rahasia ditutupi lebih dulu.",
+        },
+        {
+          id: "related",
+          label: "Catatan terkait",
+          latency: "38ms",
+          savedNote: "3 tautan lokal cocok · IndexedDB",
+          output:
+            "Ditemukan 3 catatan terhubung: Model bahasa di browser (0.94), Aturan sensor klien (0.91), dan Tata letak graf fisika (0.86).",
+        },
+      ],
+    },
+    graph: {
+      inspectorLabel: "Arahkan atau pilih titik untuk menelusuri hubungannya",
+      clusterLabels: {
+        nano: "Lapisan Lokal",
+        core: "Inti Hibrida",
+        study: "Siklus Ingatan",
+      },
+      degreeLabel: "Tautan",
+      affinityLabel: "Kedekatan",
+      nodes: [
+        {
+          id: "nano",
+          label: "Model Lokal",
+          cluster: "nano",
+          x: 24,
+          y: 34,
+          summary: "Menjalankan ringkasan, tag, dan pencocokan catatan di memori browser.",
+          connections: 4,
+          affinity: "0.96",
+        },
+        {
+          id: "router",
+          label: "Pengarah Tugas",
+          cluster: "core",
+          x: 50,
+          y: 48,
+          summary: "Menjaga tugas pribadi tetap lokal dan menyiapkan permintaan cloud yang aman.",
+          connections: 5,
+          affinity: "0.98",
+        },
+        {
+          id: "pii",
+          label: "Sensor Data",
+          cluster: "nano",
+          x: 34,
+          y: 74,
+          summary: "Menyensor email, kunci API, telepon, NIK, kartu, dan alamat IP.",
+          connections: 3,
+          affinity: "0.94",
+        },
+        {
+          id: "flash",
+          label: "Sintesis Cloud",
+          cluster: "core",
+          x: 76,
+          y: 28,
+          summary: "Menyusun rangkuman riset utuh dari beberapa catatan yang telah disensor.",
+          connections: 3,
+          affinity: "0.91",
+        },
+        {
+          id: "srs",
+          label: "Dek Belajar",
+          cluster: "study",
+          x: 78,
+          y: 72,
+          summary: "Mengatur jadwal ulasan 1 hari, 3 hari, dan 7 hari.",
+          connections: 3,
+          affinity: "0.89",
+        },
+        {
+          id: "clipper",
+          label: "Web Clipper",
+          cluster: "nano",
+          x: 16,
+          y: 62,
+          summary: "Menyimpan sorotan kalimat lengkap dengan alamat halaman asalnya.",
+          connections: 2,
+          affinity: "0.93",
+        },
+      ],
+      edges: [
+        ["clipper", "nano"],
+        ["nano", "router"],
+        ["nano", "pii", true],
+        ["router", "pii"],
+        ["pii", "flash"],
+        ["router", "flash"],
+        ["router", "srs", true],
+        ["flash", "srs"],
+      ],
+    },
+    flashcards: {
+      boxLabels: ["Box 1 · Harian", "Box 2 · 3 hari", "Box 3 · Mingguan"],
+      deckMeta: "Kartu 04 / 12 · Siklus AI Browser",
+      frontLabel: "Pertanyaan",
+      backLabel: "Jawaban Terverifikasi",
+      flipHint: "Klik atau tekan Spasi untuk membalik",
+      question: "Bagaimana BrainDrop membebaskan memori browser sesaat setelah model lokal selesai menjawab?",
+      answer:
+        "Setiap sesi model dibuat seperlunya lalu langsung ditutup di dalam blok finally menggunakan session.destroy().",
+      code: "const s = await window.ai.languageModel.create();\ntry { return await s.prompt(input); }\nfinally { s.destroy(); }",
+      ratings: ["Ulangi lagi", "Ingat baik", "Mudah"],
+      masteryLabel: "Daya ingat",
+    },
+    telemetry: {
+      ratioTitle: "Diproses di perangkat",
+      ratioValue: "88%",
+      ratioSub: "156 tugas lokal, 21 tugas cloud",
+      localBytesLabel: "Tetap di perangkat",
+      localBytesValue: "284.6 KB",
+      localBytesSub: "Tidak pernah diunggah",
+      piiStatusLabel: "Data sensitif",
+      piiStatusValue: "Tersensor",
+      piiStatusSub: "Email, kunci, telepon, ID",
+      latencyTitle: "Rata-rata waktu jawab",
+      nanoBarLabel: "Di perangkat (38ms)",
+      cloudBarLabel: "Sintesis cloud (680ms)",
+      heatmapTitle: "Aktivitas 30 hari — arahkan ke batang untuk rincian",
+      dayPrefix: "Hari",
+      opsSuffix: "operasi Nano lokal",
+      keptSuffix: "KB tetap lokal",
+    },
+  },
+};

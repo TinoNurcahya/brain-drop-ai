@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { LANDING_COPY } from "@/lib/landing-copy";
+import { VAULT_SCENES } from "@/lib/landing-walton-copy";
 import type { Locale } from "@/lib/landing-i18n";
 import type { VaultRoomItem } from "@/lib/landing-walton-copy";
 
@@ -35,7 +35,7 @@ function curvedEdgePath(ax: number, ay: number, bx: number, by: number, idx: num
 
 export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
   const reducedMotion = useReducedMotion();
-  const scenes = LANDING_COPY[locale].product.scenes;
+  const scenes = VAULT_SCENES[locale];
 
   const [captureMode, setCaptureMode] = useState(0);
   const [noteIdx, setNoteIdx] = useState(0);
