@@ -26,6 +26,7 @@ export interface SplitPortraitSide {
 
 export interface SquareDataCardItem {
   id: "notes" | "recall" | "pii";
+  label: string;
   badge: string;
   statPre: string;
   statItalic: string;
@@ -104,6 +105,9 @@ export interface WaltonCopy {
     bridgeLead: string;
     bridgeHighlight: string;
     bridgeTail: string;
+    bridgeCoda: string;
+    shareLabel: string;
+    copiedLabel: string;
     curtains: [PortalCurtainItem, PortalCurtainItem, PortalCurtainItem];
   };
   whisper: {
@@ -226,7 +230,10 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
       questionPost: " today?",
       bridgeLead: "Across hundreds of clipped passages, research notes, and study cards, our ",
       bridgeHighlight: "Hybrid Telemetry",
-      bridgeTail: " tracks exactly how much thinking stays private on your own hardware.",
+      bridgeTail: " tracks exactly how much thinking stays private on your own hardware. ",
+      bridgeCoda: "Here is what local memory looks like.",
+      shareLabel: "Share",
+      copiedLabel: "Link copied",
       curtains: [
         {
           id: "local",
@@ -261,7 +268,7 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
       ],
     },
     whisper: {
-      line: "Let’s go deeper into how a fleeting highlight becomes durable memory…",
+      line: "Let’s go deeper…",
     },
     splitPortrait: {
       index: "[ 03 ]",
@@ -293,6 +300,7 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
       items: [
         {
           id: "notes",
+          label: "On-device triage",
           badge: "45 ms",
           statPre: "3 tags",
           statItalic: "in",
@@ -304,6 +312,7 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
         },
         {
           id: "recall",
+          label: "Spaced retention",
           badge: "1 · 3 · 7 d",
           statPre: "3 boxes",
           statItalic: "of",
@@ -315,6 +324,7 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
         },
         {
           id: "pii",
+          label: "Deterministic scrubbing",
           badge: "< 2 ms",
           statPre: "6 classes",
           statItalic: "of",
@@ -579,7 +589,10 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
       questionPost: " hari ini?",
       bridgeLead: "Dari ratusan sorotan artikel, draf riset, dan kartu belajar, sistem ",
       bridgeHighlight: "Telemetri Hibrida",
-      bridgeTail: " kami mencatat persis seberapa banyak proses berpikir yang tetap privat di perangkatmu.",
+      bridgeTail: " kami mencatat persis seberapa banyak proses berpikir yang tetap privat di perangkatmu. ",
+      bridgeCoda: "Beginilah hasil nyatanya.",
+      shareLabel: "Bagikan",
+      copiedLabel: "Tautan disalin",
       curtains: [
         {
           id: "local",
@@ -614,7 +627,7 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
       ],
     },
     whisper: {
-      line: "Mari selami lebih dalam bagaimana satu sorotan singkat tumbuh menjadi ingatan utuh…",
+      line: "Mari selami lebih dalam…",
     },
     splitPortrait: {
       index: "[ 03 ]",
@@ -646,6 +659,7 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
       items: [
         {
           id: "notes",
+          label: "Triase di perangkat",
           badge: "45 ms",
           statPre: "3 tag",
           statItalic: "dalam",
@@ -657,6 +671,7 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
         },
         {
           id: "recall",
+          label: "Ulasan berkala",
           badge: "1 · 3 · 7 h",
           statPre: "3 kotak",
           statItalic: "ulasan",
@@ -668,6 +683,7 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
         },
         {
           id: "pii",
+          label: "Sensor deterministik",
           badge: "< 2 ms",
           statPre: "6 kelas",
           statItalic: "data",
