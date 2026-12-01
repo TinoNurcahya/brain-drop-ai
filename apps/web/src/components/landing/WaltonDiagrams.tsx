@@ -15,47 +15,28 @@ export function PortalSchematicDiagram({
   badge: string;
 }) {
   if (kind === "local") {
-    const angles = Array.from({ length: 10 }, (_, i) => (i * 36 - 90) * (Math.PI / 180));
     return (
       <div className="wf-diagram-stage">
         <svg viewBox="0 0 360 360" className="wf-diagram-svg" fill="none" aria-hidden="true">
-          {angles.map((rad, idx) => {
-            const r = 132;
-            const x = 180 + Math.cos(rad) * r;
-            const y = 180 + Math.sin(rad) * r;
-            const isHollow = idx === 7;
-            return (
-              <g key={idx}>
-                <line
-                  x1="180"
-                  y1="180"
-                  x2={x.toFixed(1)}
-                  y2={y.toFixed(1)}
-                  pathLength={1}
-                  className={isHollow ? "wf-stroke-dashed" : "wf-stroke-draw"}
-                  stroke="rgba(255,255,255,0.82)"
-                  strokeWidth="1.15"
-                />
-                <circle
-                  cx={x.toFixed(1)}
-                  cy={y.toFixed(1)}
-                  r="9.5"
-                  className="wf-node-pop"
-                  fill={isHollow ? "transparent" : "#fffcf8"}
-                  stroke="#fffcf8"
-                  strokeWidth="1.35"
-                />
-              </g>
-            );
-          })}
+          {/* Faint 360-degree guide track */}
           <circle
             cx="180"
             cy="180"
-            r="68"
-            stroke="rgba(255,255,255,0.26)"
-            strokeWidth="1"
-            strokeDasharray="3 4"
+            r="132"
+            stroke="rgba(255,255,255,0.22)"
+            strokeWidth="1.2"
           />
+          {/* Open 88% clockwise arc stroke from 12 o'clock to 10:30 */}
+          <path
+            d="M 180 48 A 132 132 0 1 1 89.6 83.8"
+            pathLength={1}
+            className="wf-stroke-draw"
+            stroke="#fffcf8"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+          />
+          <circle cx="180" cy="48" r="3.2" fill="#fffcf8" />
+          <circle cx="89.6" cy="83.8" r="7" className="wf-node-pop" fill="#fffcf8" />
         </svg>
         <span className="wf-lime-node">{badge}</span>
       </div>

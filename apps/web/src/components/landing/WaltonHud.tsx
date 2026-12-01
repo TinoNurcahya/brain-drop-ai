@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, List } from "lucide-react";
@@ -14,17 +14,17 @@ interface WaltonHudProps {
   onToggleLocale: () => void;
   activeChapterIdx: number;
   isDarkSurface: boolean;
+  pastHero: boolean;
   showBottomHud: boolean;
   onSelectChapter: (chapterId: string) => void;
 }
 
 /**
  * Walton Family Foundation signature HUD system:
- * 1. Top-center minimal 'B' + tri-swatch emblem
- * 2. Top-right EN/ID + circular spring '=' Menu button
- * 3. Frosted-backdrop floating #site-menu modal (data-lenis-prevent)
- * 4. Right-edge vertical elongating chapter progress rail
- * 5. Bottom floating context pill (02 / 07 + conjoined CTA)
+ * 1. Top-center minimal 'B' + tri-swatch emblem (fades up on scroll down, returns on scroll up)
+ * 2. Top-right circular '=' menu button; 'MENU' label + right-edge progress rail glide in after passing Hero
+ * 3. Frosted-backdrop floating #site-menu modal with EN/ID toggle (data-lenis-prevent)
+ * 4. Bottom floating context pill (02 / 08 + conjoined CTA)
  */
 export function WaltonHud({
   copy,
@@ -32,10 +32,29 @@ export function WaltonHud({
   onToggleLocale,
   activeChapterIdx,
   isDarkSurface,
+  pastHero,
   showBottomHud,
   onSelectChapter,
 }: WaltonHudProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [emblemHidden, setEmblemHidden] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - lastScrollY.current;
+      if (y <= 40 || delta < -3) {
+        setEmblemHidden(false);
+      } else if (y > 40 && delta > 3) {
+        setEmblemHidden(true);
+      }
+      lastScrollY.current = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -51,11 +70,11 @@ export function WaltonHud({
 
   return (
     <>
-      {/* 1. Top Bar: Center Emblem + Right Menu Trigger */}
+      {/* 1. Top Bar: Center Bare Emblem + Clean Right Circular '=' Trigger */}
       <header className={`wf-topbar ${toneClass}`}>
         <Link
           href="/"
-          className="wf-emblem"
+          className={`wf-emblem ${emblemHidden && !menuOpen ? "is-hidden" : ""}`}
           onClick={(e) => {
             if (window.location.pathname === "/") {
               e.preventDefault();
@@ -77,22 +96,13 @@ export function WaltonHud({
         <div className="wf-top-actions">
           <button
             type="button"
-            className="wf-lang-pill"
-            onClick={onToggleLocale}
-            title={copy.langAria}
-            aria-label={locale === "en" ? `EN — ${copy.langAria}` : `ID — ${copy.langAria}`}
-          >
-            {locale === "en" ? "EN" : "ID"}
-          </button>
-
-          <button
-            type="button"
-            className={`wf-menu-trigger ${menuOpen ? "is-open" : ""}`}
+            className={`wf-menu-trigger ${menuOpen ? "is-open" : ""} ${pastHero ? "has-label" : ""}`}
+            aria-label={menuOpen ? copy.closeLabel : copy.menuLabel}
             aria-expanded={menuOpen}
             aria-controls="wf-site-menu"
             onClick={() => setMenuOpen((v) => !v)}
           >
-            <span className="wf-menu-label">
+            <span className="wf-menu-label" aria-hidden={!pastHero}>
               {menuOpen ? copy.closeLabel : copy.menuLabel}
             </span>
             <span className="wf-menu-circle" aria-hidden="true">
@@ -105,10 +115,11 @@ export function WaltonHud({
         </div>
       </header>
 
-      {/* 2. Right-Edge Vertical Chapter Progress Capsule */}
+      {/* 2. Right-Edge Vertical Chapter Progress Rail (visible only past Hero) */}
       <nav
-        className={`wf-progress-rail ${toneClass}`}
+        className={`wf-progress-rail ${pastHero ? "is-visible" : ""} ${toneClass}`}
         aria-label="Chapter progress"
+        aria-hidden={!pastHero}
       >
         <button
           type="button"
@@ -138,7 +149,7 @@ export function WaltonHud({
         </div>
       </nav>
 
-      {/* 3. Bottom Floating Context HUD (02 / 07 + Conjoined CTA) */}
+      {/* 3. Bottom Floating Context HUD (02 / 08 + Conjoined CTA) */}
       <div
         className={`wf-context-hud ${showBottomHud && !menuOpen ? "is-visible" : ""} ${toneClass}`}
         aria-hidden={!showBottomHud || menuOpen}
@@ -230,6 +241,15 @@ export function WaltonHud({
                       size="sm"
                       onClick={() => setMenuOpen(false)}
                     />
+                    <button
+                      type="button"
+                      className="wf-lang-pill"
+                      onClick={onToggleLocale}
+                      title={copy.langAria}
+                      aria-label={locale === "en" ? `EN — ${copy.langAria}` : `ID — ${copy.langAria}`}
+                    >
+                      {locale === "en" ? "EN / ID" : "ID / EN"}
+                    </button>
                   </div>
                 </div>
               </div>

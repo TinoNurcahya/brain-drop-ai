@@ -62,7 +62,7 @@
   top: 1rem;
 }
 
-/* Subtle Tactile Paper / Film Grain Overlay */
+/* Subtle Tactile Paper / Film Grain Overlay (GPU-cached, zero full-screen blend readback) */
 .wf-grain-overlay {
   position: fixed;
   inset: 0;
@@ -71,8 +71,9 @@
   background-image: url("/images/exp/cotton.svg");
   background-repeat: repeat;
   background-size: 320px 320px;
-  opacity: 0.42;
-  mix-blend-mode: multiply;
+  opacity: 0.36;
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 /* Main Parchment Curtain (--z-main: 20) lifting over sticky Footer (--z-footer: 10) */
@@ -368,7 +369,7 @@
   top: 0;
   inset-inline: 0;
   z-index: var(--z-menu-btn);
-  padding: 1.15rem var(--wf-gutter);
+  padding: 1.05rem clamp(0.9rem, 1.8vw, 1.45rem);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -384,30 +385,29 @@
 .wf-emblem {
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, 0);
   pointer-events: auto;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  padding: 0.35rem 0.78rem 0.42rem;
-  border-radius: 999px;
-  background: rgba(255, 252, 248, 0.84);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(18, 17, 14, 0.1);
+  padding: 0.25rem 0.5rem;
+  background: transparent;
+  border: 0;
   color: inherit;
   text-decoration: none;
-  transition: background-color 240ms ease, border-color 240ms ease;
+  transition: opacity 260ms var(--wf-ease), transform 320ms var(--wf-ease), color 240ms ease;
 }
 
-.wf-topbar.is-dark .wf-emblem {
-  background: rgba(18, 17, 14, 0.78);
-  border-color: var(--wf-light-line);
+.wf-emblem.is-hidden {
+  opacity: 0;
+  transform: translate(-50%, -140%);
+  pointer-events: none;
 }
 
 .wf-emblem-letter {
   font-family: var(--wf-serif);
-  font-size: 1.75rem;
+  font-size: 1.85rem;
   line-height: 0.9;
 }
 
@@ -429,16 +429,14 @@
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
 }
 
 .wf-lang-pill {
-  height: 40px;
-  padding-inline: 0.8rem;
+  height: 36px;
+  padding-inline: 0.85rem;
   border-radius: 999px;
-  border: 1px solid rgba(18, 17, 14, 0.16);
-  background: rgba(255, 252, 248, 0.82);
-  backdrop-filter: blur(10px);
+  border: 1px solid var(--wf-menu-border);
+  background: transparent;
   color: var(--wf-ink);
   font-family: var(--wf-mono);
   font-size: 0.75rem;
@@ -447,52 +445,68 @@
   transition: all 220ms ease;
 }
 
-.wf-topbar.is-dark .wf-lang-pill {
-  background: rgba(18, 17, 14, 0.72);
-  border-color: var(--wf-light-line-strong);
-  color: var(--wf-light);
-}
-
 .wf-lang-pill:hover {
   border-color: var(--wf-ink);
+  background: rgba(18, 17, 14, 0.05);
 }
 
 .wf-menu-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0 0 0 0.9rem;
+  justify-content: center;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: rgba(255, 252, 248, 0.82);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 20px rgba(18, 17, 14, 0.08);
+  background: transparent;
   color: var(--wf-ink);
   font-family: var(--wf-sans);
-  font-size: 0.8125rem;
+  font-size: 0.78125rem;
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
 }
 
 .wf-topbar.is-dark .wf-menu-trigger {
-  background: rgba(18, 17, 14, 0.76);
   color: var(--wf-light);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+.wf-menu-label {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 0;
+  opacity: 0;
+  margin-right: 0;
+  white-space: nowrap;
+  transform: translateX(8px);
+  transition: max-width 320ms var(--wf-ease), opacity 240ms ease, margin-right 320ms var(--wf-ease), transform 320ms var(--wf-ease);
+}
+
+.wf-menu-trigger.has-label .wf-menu-label {
+  max-width: 4.5rem;
+  opacity: 1;
+  margin-right: 0.65rem;
+  transform: translateX(0);
 }
 
 .wf-menu-circle {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 999px;
-  border: 1px solid rgba(18, 17, 14, 0.15);
-  background: var(--wf-parchment);
+  border: 1px solid rgba(18, 17, 14, 0.14);
+  background: rgba(255, 252, 248, 0.92);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 18px rgba(18, 17, 14, 0.08);
   color: var(--wf-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 460ms var(--wf-spring), background-color 220ms ease;
+  transition: transform 460ms var(--wf-spring), background-color 220ms ease, border-color 220ms ease;
+}
+
+.wf-topbar.is-dark .wf-menu-circle {
+  background: rgba(255, 252, 248, 0.94);
+  border-color: transparent;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
 }
 
 .wf-menu-trigger:hover .wf-menu-circle {
@@ -527,16 +541,18 @@
   transform: rotate(-45deg);
 }
 
-/* Right-Edge Vertical Progress Capsule */
+/* Right-Edge Vertical Progress Capsule (Slides in cleanly past Hero) */
 .wf-progress-rail {
   position: fixed;
-  right: clamp(0.85rem, 2vw, 1.5rem);
+  right: clamp(0.85rem, 1.8vw, 1.45rem);
   top: 50%;
-  transform: translateY(-50%);
+  transform: translate(140%, -50%);
+  opacity: 0;
+  pointer-events: none;
   z-index: var(--z-progress);
   padding: 0.55rem 0.42rem;
   border-radius: 999px;
-  background: rgba(255, 252, 248, 0.78);
+  background: rgba(255, 252, 248, 0.84);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(18, 17, 14, 0.1);
   box-shadow: 0 10px 30px rgba(18, 17, 14, 0.08);
@@ -544,6 +560,13 @@
   flex-direction: column;
   align-items: center;
   gap: 0.45rem;
+  transition: transform 420ms var(--wf-ease), opacity 300ms ease, background-color 240ms ease, border-color 240ms ease;
+}
+
+.wf-progress-rail.is-visible {
+  transform: translate(0, -50%);
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .wf-progress-rail.is-dark {
@@ -771,6 +794,11 @@
 
 .wf-menu-foot {
   margin-top: 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 /* ---------- CHAPTER 01: Z-DEPTH TYPOGRAPHY SANDWICH HERO (Sharp 0px Frames) ---------- */
@@ -781,7 +809,7 @@
 
 .wf-hero-pin-wrap {
   position: relative;
-  height: 155svh;
+  height: 215svh;
 }
 
 .wf-hero-h1-exit {
@@ -797,7 +825,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-top: clamp(3.5rem, 5vw, 4.5rem);
+  padding-top: clamp(2.8rem, 4.2vw, 3.8rem);
   overflow: hidden;
 }
 
@@ -807,7 +835,7 @@
   max-width: 1440px;
   margin-inline: auto;
   padding-inline: var(--wf-gutter);
-  min-height: clamp(20rem, 42vw, 32.5rem);
+  min-height: clamp(24rem, 48vw, 39rem);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -823,8 +851,8 @@
   text-align: center;
   font-family: var(--wf-serif);
   font-weight: 400;
-  font-size: clamp(3.75rem, 9.8vw, 8.65rem);
-  line-height: 0.88;
+  font-size: clamp(4.35rem, 11.4vw, 10.6rem);
+  line-height: 0.85;
   letter-spacing: -0.03em;
   color: var(--wf-ink);
 }
@@ -843,63 +871,27 @@
 .wf-hero-plane.is-phase2-back { z-index: 1; }
 
 .wf-hero-p2-item {
+  position: absolute;
   opacity: 0;
-  transform: scale(0);
+  transform: scale(0.78);
   will-change: transform, opacity;
 }
 
-/* Phase 2: All elements behind headline (z-index 1), stopping cleanly across the middle of WHERE */
-.wf-swatch-chip.hp2-c1 {
+/* Walton Phase 3 Trail sweeping between Chapter [ 01 ] and [ 02 ] */
+.wf-phase3-trail {
+  position: relative;
+  width: 100%;
+  min-height: clamp(32rem, 56vw, 48rem);
+  margin-top: clamp(2rem, 5vw, 4rem);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wf-p3-item {
   position: absolute;
-  top: -22%;
-  right: 10%;
-  width: 32px;
-  height: 22px;
-  background: var(--wf-chip-slate);
-}
-.wf-float-frame.hp2-1 {
-  top: -19%;
-  right: 16%;
-  width: clamp(64px, 6vw, 88px);
-  aspect-ratio: 4 / 3;
-}
-.wf-float-frame.hp2-2 {
-  top: -15%;
-  right: 25%;
-  width: clamp(104px, 11vw, 158px);
-  aspect-ratio: 4 / 3;
-}
-.wf-float-frame.hp2-3 {
-  top: -18%;
-  left: 39%;
-  width: clamp(160px, 20vw, 288px);
-  aspect-ratio: 16 / 10;
-}
-.wf-float-frame.hp2-4 {
-  top: -14%;
-  left: 22%;
-  width: clamp(104px, 11vw, 162px);
-  aspect-ratio: 16 / 10;
-}
-.wf-float-frame.hp2-5 {
-  top: -10%;
-  left: 31%;
-  width: clamp(106px, 11.5vw, 168px);
-  aspect-ratio: 16 / 10;
-}
-.wf-float-frame.hp2-6 {
-  top: -7%;
-  left: 11%;
-  width: clamp(64px, 6vw, 88px);
-  aspect-ratio: 4 / 3;
-}
-.wf-swatch-chip.hp2-c2 {
-  position: absolute;
-  top: -5%;
-  left: 17%;
-  width: 28px;
-  height: 18px;
-  background: var(--wf-lime);
+  opacity: 0;
+  transform: scale(0.78);
+  will-change: transform, opacity;
 }
 
 .wf-float-frame {
@@ -1107,65 +1099,108 @@
   gap: 0.9rem;
 }
 
-/* Editorial Bridge Between [02] Orbital Ring and Center Portal */
-.wf-portal-bridge {
-  position: relative;
-  padding-block: clamp(4rem, 7vw, 6rem) clamp(2.5rem, 4vw, 3.5rem);
+/* Editorial Left-Aligned Bridge Layer (Non-sticky child of .wf-cine-portal -> pure 1:1 natural scroll) */
+.wf-portal-bridge-layer {
+  position: absolute;
+  top: clamp(20vh, 24vh, 28vh);
+  inset-inline: 0;
+  z-index: 4;
+  pointer-events: auto;
 }
 
 .wf-portal-bridge-inner {
+  position: relative;
+  z-index: 2;
   display: flex;
-  justify-content: center;
-  text-align: center;
+  justify-content: flex-start;
+  text-align: left;
+  pointer-events: auto;
 }
 
 .wf-serif-bridge {
   margin: 0;
-  max-width: 32em;
+  max-width: 24em;
   font-family: var(--wf-serif);
-  font-size: clamp(1.4rem, 2.2vw, 1.95rem);
-  line-height: 1.32;
+  font-size: clamp(1.55rem, 2.75vw, 2.45rem);
+  line-height: 1.26;
+  letter-spacing: -0.015em;
   color: var(--wf-ink);
 }
 
+.wf-bridge-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12em;
+  margin-inline: 0.22em;
+  vertical-align: middle;
+  text-decoration: none;
+  color: var(--wf-light);
+}
+
 .wf-bridge-pill {
-  display: inline-block;
-  margin-inline: 0.28em;
-  padding: 0.08em 0.55em;
-  border-radius: 999px;
-  border: 1px solid var(--wf-ink);
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14em 0.65em;
+  border-radius: 3px;
+  background: var(--wf-obsidian);
+  color: var(--wf-light);
   font-family: var(--wf-sans);
-  font-size: 0.62em;
+  font-size: 0.56em;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  vertical-align: middle;
+  transition: background-color 0.22s ease, color 0.22s ease;
 }
 
-.wf-bridge-chip {
-  position: absolute;
-  display: block;
-  pointer-events: none;
+.wf-bridge-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45em;
+  height: 1.45em;
+  border-radius: 999px;
+  background: var(--wf-obsidian);
+  color: var(--wf-light);
+  font-size: 0.56em;
+  transition: transform 0.25s var(--wf-spring), background-color 0.22s ease, color 0.22s ease;
 }
-.wf-bridge-chip.is-left {
-  top: 22%;
-  left: 9%;
-  width: 38px;
-  height: 26px;
-  background: var(--wf-chip-stone);
-}
-.wf-bridge-chip.is-right {
-  bottom: 14%;
-  right: 11%;
-  width: 42px;
-  height: 28px;
+
+.wf-bridge-action:hover .wf-bridge-pill,
+.wf-bridge-action:hover .wf-bridge-plus {
   background: var(--wf-lime);
+  color: var(--wf-obsidian);
+}
+
+.wf-bridge-action:hover .wf-bridge-plus {
+  transform: rotate(90deg);
+}
+
+.wf-bridge-coda {
+  font-style: italic;
+  color: rgba(18, 17, 14, 0.48);
+}
+
+/* Strictly Monotonic Right -> Left Phase 2/3 Chase Layer inside Portal Sticky Stage */
+.wf-chase-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.wf-chase-item {
+  position: absolute;
+  opacity: 0;
+  transform: scale(0.78);
+  will-change: transform, opacity;
 }
 
 /* Section B: Single Sticky 100svh Fullscreen Portal Stage */
 .wf-cine-portal {
   position: relative;
-  height: 460vh;
+  z-index: 1;
+  height: 960vh;
 }
 
 .wf-cine-sticky {
@@ -1175,9 +1210,38 @@
   height: 100svh;
   overflow: hidden;
   background: var(--wf-parchment);
+  contain: layout paint style;
 }
 
-/* All 3 Slides Are Stationary at inset: 0 (Zero translateY, Zero scale, Zero Card Sliding!) */
+/* Functional top-left Share trigger during fullscreen portal slides */
+.wf-cine-share {
+  position: absolute;
+  top: clamp(1.25rem, 2.6vw, 2rem);
+  left: clamp(1.25rem, 3.2vw, 2.75rem);
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.2rem;
+  border: 0;
+  background: transparent;
+  color: var(--wf-light);
+  font-family: var(--wf-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+  transition: color 0.2s ease;
+}
+
+.wf-cine-share:hover {
+  color: var(--wf-lime);
+}
+
+/* All 3 Slides Are Stationary at inset: 0 (direct non-inherited styles + GPU layer containment) */
 .wf-cine-slide {
   position: absolute;
   inset: 0;
@@ -1187,41 +1251,107 @@
   flex-direction: column;
   justify-content: space-between;
   color: var(--wf-light);
+  contain: layout paint style;
+  backface-visibility: hidden;
   will-change: clip-path;
-  --ui-alpha: 0;
-  --ui-y: 26px;
-  --draw: 0;
 }
 
 .wf-cine-slide .wf-cine-diagram-wrap,
 .wf-cine-slide .wf-cine-foot {
-  opacity: var(--ui-alpha);
-  transform: translate3d(0, var(--ui-y), 0);
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
   will-change: opacity, transform;
 }
 
-/* Slide 1: Symmetric Dead-Center Portrait -> 100% Fullscreen */
+/* Slide 1 (Slot 6 in R->L chase): Enters scale(0 -> 1) -> expands continuously -> 100% Fullscreen + zoom */
 .wf-cine-slide.is-s1 {
-  z-index: 1;
-  --cy: 31.3%;
-  --cx: 40.5%;
-  clip-path: inset(var(--cy) var(--cx) var(--cy) var(--cx));
+  z-index: 2;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(95px, 34px, 0) scale(0);
+  transform-origin: 50% 68%;
+  clip-path: inset(40% 40.5% 5% 40.5%);
+  will-change: clip-path, transform, opacity;
 }
 
-/* Slide 2 & Slide 3: Stationary Bottom-to-Top Wipe (matching Chapter [03]) */
+.wf-cine-slide.is-s1 .wf-cine-photo {
+  backface-visibility: hidden;
+  will-change: transform;
+}
+
+/* Slide 2 & Slide 3: Stationary Bottom-to-Top Wipe + Closing Outer Parchment Frame */
 .wf-cine-slide.is-s2 {
-  z-index: 2;
-  --wipe: 100%;
-  clip-path: inset(var(--wipe) 0% 0% 0%);
+  z-index: 5;
+  visibility: hidden;
+  clip-path: inset(100% 0% 0% 0%);
 }
 
 .wf-cine-slide.is-s3 {
-  z-index: 3;
-  --wipe: 100%;
-  clip-path: inset(var(--wipe) 0% 0% 0%);
+  z-index: 6;
+  visibility: hidden;
+  clip-path: inset(100% 0% 0% 0%);
 }
 
-/* 100% Opaque Photo Layer (Completely occludes underlying slide's diagram & text!) */
+/* Editorial Split Shutter: 1px Acid-Lime Horizon Seam -> Symmetric Vertical Parchment Aperture */
+.wf-shutter-seam {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  z-index: 11;
+  background: var(--wf-lime);
+  transform-origin: 50% 50%;
+  transform: scaleX(0);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.wf-shutter-blade {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  z-index: 11;
+  background: rgba(255, 252, 248, 0.55);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.wf-exit-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: var(--wf-parchment);
+  display: grid;
+  place-items: center;
+  padding-inline: 1.5rem;
+  visibility: hidden;
+  pointer-events: none;
+  clip-path: inset(50% 0% 50% 0%);
+  contain: layout paint style;
+  will-change: clip-path;
+}
+
+.wf-exit-whisper-mask {
+  overflow: hidden;
+  padding-block: 0.25em;
+}
+
+.wf-exit-whisper {
+  opacity: 0;
+  color: var(--wf-ink);
+  text-align: center;
+  transform: translate3d(0, 108%, 0);
+  will-change: opacity, transform;
+}
+
+/* 100% Opaque Photo Layer (GPU-composited parallax, zero per-frame filter pass) */
 .wf-cine-photo {
   position: absolute;
   inset: 0;
@@ -1230,7 +1360,8 @@
   object-fit: cover;
   display: block;
   background: var(--wf-obsidian);
-  filter: saturate(0.86) contrast(1.06);
+  backface-visibility: hidden;
+  will-change: transform;
 }
 
 .wf-cine-scrim {
@@ -1331,9 +1462,9 @@
   color: var(--wf-light);
 }
 
-/* ---------- WHISPER BREATHING INTERLUDE ---------- */
+/* ---------- WHISPER BREATHING STEM CONNECTOR ---------- */
 .wf-whisper {
-  padding-block: clamp(5rem, 9vw, 8rem);
+  padding-block: clamp(2.5rem, 5vw, 4rem) clamp(3.5rem, 6vw, 5.5rem);
 }
 
 .wf-whisper-inner {
@@ -1347,19 +1478,20 @@
 
 .wf-serif-whisper {
   margin: 0;
-  max-width: 26ch;
+  max-width: 24ch;
   font-family: var(--wf-serif);
-  font-style: italic;
-  font-size: clamp(1.5rem, 2.4vw, 2.15rem);
+  font-style: normal;
+  font-size: clamp(1.4rem, 2.15vw, 1.9rem);
   line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
 /* ==========================================================================
-   CHAPTER 03 — PINNED 3-COLUMN CENTER PORTRAIT STATIONARY SPLIT-WIPE
+   CHAPTER 03 — PINNED 3-COLUMN CENTER PORTRAIT EXPAND & STATIONARY SPLIT-WIPE
    ========================================================================== */
 .wf-split-sec {
   position: relative;
-  height: 250vh;
+  height: 320vh;
 }
 
 .wf-split-sticky {
@@ -1370,6 +1502,7 @@
   display: flex;
   align-items: center;
   overflow: hidden;
+  contain: layout paint style;
 }
 
 .wf-split-inner {
@@ -1397,12 +1530,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  will-change: opacity, transform;
-}
-
-.wf-split-col.is-right {
   opacity: 0;
-  transform: translateY(20px);
+  transform: translate3d(0, 26px, 0);
+  will-change: opacity, transform;
 }
 
 .wf-split-stat {
@@ -1433,6 +1563,9 @@
   border-radius: 0;
   overflow: hidden;
   background: var(--wf-obsidian);
+  clip-path: inset(28% 28% 28% 28%);
+  contain: layout paint style;
+  will-change: clip-path;
 }
 
 .wf-split-layer {
@@ -1440,19 +1573,32 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  contain: layout paint style;
 }
 
 .wf-split-layer.is-a {
   z-index: 1;
-  --draw: 1;
 }
 
 .wf-split-layer.is-b {
   z-index: 2;
-  --split-wipe: 100%;
-  --draw: 0;
-  clip-path: inset(var(--split-wipe) 0% 0% 0%);
+  visibility: hidden;
+  clip-path: inset(100% 0% 0% 0%);
   will-change: clip-path;
+}
+
+.wf-split-wipe-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  z-index: 4;
+  background: var(--wf-lime);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 
 .wf-split-layer img {
@@ -1462,6 +1608,8 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  backface-visibility: hidden;
+  will-change: transform;
 }
 
 .wf-split-scrim {
@@ -1485,10 +1633,11 @@
   height: 100%;
 }
 
-/* ---------- CHAPTER 04: STAGGERED 1:1 SQUARE DATA CARDS (Sharp 0px Corners) ---------- */
+/* ---------- CHAPTER 04: LEFT-ALIGNED EDITORIAL METRICS + R->L DIAGONAL CASCADE ---------- */
 .wf-cards-sec {
-  padding-top: clamp(4rem, 7vw, 6.5rem);
-  padding-bottom: clamp(5rem, 9vw, 8rem);
+  position: relative;
+  padding-top: clamp(6rem, 11vw, 9.5rem);
+  padding-bottom: clamp(4rem, 7vw, 6.5rem);
 }
 
 .wf-sec-header {
@@ -1504,115 +1653,107 @@
   text-align: center;
 }
 
-.wf-square-stack {
+.wf-proof-col-wrap {
+  position: relative;
+  z-index: 3;
+}
+
+.wf-proof-right-col {
+  margin-left: auto;
+  width: min(35rem, 100%);
+}
+
+.wf-proof-head {
+  max-width: 35rem;
+  margin-bottom: clamp(2.5rem, 4.5vw, 3.75rem);
+}
+
+.wf-proof-list {
   display: flex;
   flex-direction: column;
-  gap: clamp(3rem, 6vw, 5rem);
+  gap: clamp(2.75rem, 5.5vw, 4.25rem);
+  max-width: 34rem;
 }
 
-.wf-square-row {
-  display: flex;
-}
-.wf-square-row.is-left { justify-content: flex-start; }
-.wf-square-row.is-right { justify-content: flex-end; }
-
-.wf-square-card {
-  container-type: inline-size;
+.wf-proof-item {
   position: relative;
-  width: min(510px, 100%);
-  aspect-ratio: 1 / 1;
-  border-radius: 0;
-  overflow: hidden;
-  background: var(--wf-obsidian);
-  color: var(--wf-light);
+  padding-left: clamp(1.25rem, 2.2vw, 1.85rem);
+}
+
+.wf-proof-rule {
+  position: absolute;
+  top: 0.15rem;
+  bottom: 0.15rem;
+  left: 0;
+  width: 1px;
+  background: rgba(18, 17, 14, 0.24);
+  transform-origin: top center;
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+.wf-proof-content {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(1.5rem, 4vw, 2.4rem);
-  --clip: 25%;
-  --card-ui: 0;
-  --card-y: 18px;
-  --draw: 0;
-  clip-path: inset(var(--clip) var(--clip) var(--clip) var(--clip));
-  will-change: clip-path;
-}
-
-.wf-square-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 700ms var(--wf-ease);
-}
-
-.wf-square-card:hover .wf-square-bg {
-  transform: scale(1.04);
-}
-
-.wf-square-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(18, 17, 14, 0.56) 0%,
-    rgba(18, 17, 14, 0.48) 45%,
-    rgba(18, 17, 14, 0.86) 100%
-  );
-}
-
-.wf-card-diagram {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 48%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.wf-card-diagram svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.wf-square-copy {
-  position: relative;
-  z-index: 2;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.55rem;
-  opacity: var(--card-ui, 1);
-  transform: translate3d(0, var(--card-y, 0px), 0);
+  gap: 0.45rem;
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
   will-change: opacity, transform;
 }
 
-.wf-card-diagram {
-  opacity: var(--card-ui, 1);
-  will-change: opacity;
+.wf-proof-label {
+  margin: 0;
+  font-family: var(--wf-serif);
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--wf-ink);
 }
 
-.wf-square-stat {
-  margin: 0;
+.wf-proof-stat {
+  margin: 0.15rem 0 0.2rem;
   font-family: var(--wf-sans);
-  font-weight: 500;
-  font-size: clamp(1.75rem, 8.2cqi, 2.65rem);
+  font-weight: 400;
+  font-size: clamp(2rem, 3.6vw, 3.35rem);
   line-height: 1.04;
   letter-spacing: -0.025em;
-  color: var(--wf-lime);
+  color: var(--wf-ink);
 }
 
-.wf-square-body {
-  margin: 0;
-  max-width: 34ch;
+.wf-proof-stat i {
   font-family: var(--wf-serif);
-  font-size: clamp(1.05rem, 4.2cqi, 1.3rem);
-  line-height: 1.32;
-  color: var(--wf-light);
+  font-style: italic;
+  font-weight: 400;
+  padding-inline: 0.08em;
+}
+
+.wf-proof-body {
+  margin: 0;
+  max-width: 38ch;
+  font-family: var(--wf-serif);
+  font-size: clamp(1.05rem, 1.3vw, 1.1875rem);
+  line-height: 1.42;
+  color: var(--wf-ink-secondary);
+}
+
+.wf-ch4-runway {
+  width: 100%;
+  min-height: clamp(34rem, 52vw, 46rem);
+  pointer-events: none;
+}
+
+.wf-ch4-trail {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.wf-ch4-item {
+  position: absolute;
+  opacity: 0;
+  transform: scale(0.78);
+  will-change: transform, opacity;
 }
 
 /* ---------- CHAPTER 05: INTERACTIVE FIVE-ROOM VAULT ATELIER ---------- */
@@ -2870,11 +3011,7 @@
 
 @media (max-width: 767px) {
   .wf-topbar {
-    justify-content: space-between;
-  }
-  .wf-emblem {
-    position: static;
-    transform: none;
+    justify-content: flex-end;
   }
   .wf-hero-stage {
     min-height: auto;
@@ -2886,8 +3023,15 @@
   .wf-float-frame.hb-2,
   .wf-float-frame.hb-3,
   .wf-float-frame.hf-3,
-  .wf-bridge-chip {
+  .wf-chase-layer,
+  .wf-ch4-trail,
+  .wf-ch4-runway,
+  .wf-hero-p2-item,
+  .wf-phase3-trail {
     display: none;
+  }
+  .wf-portal-bridge-layer {
+    top: 18vh;
   }
   .wf-float-frame.hb-1 {
     top: 2%;
@@ -2964,27 +3108,61 @@
     position: relative;
     height: auto;
   }
-  .wf-orbit-ring {
+  .wf-orbit-ring,
+  .wf-hero-p2-item,
+  .wf-phase3-trail,
+  .wf-chase-layer,
+  .wf-ch4-trail,
+  .wf-ch4-runway {
     display: none;
+  }
+  .wf-portal-bridge-layer {
+    position: relative;
+    top: auto;
+    padding-block: 3rem;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
   }
   .wf-cine-slide {
     position: relative;
     min-height: 75vh;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
     clip-path: none !important;
   }
-  .wf-cine-slide.is-s1 .wf-cine-diagram-wrap,
-  .wf-cine-slide.is-s1 .wf-cine-foot,
-  .wf-square-copy,
-  .wf-card-diagram {
+  .wf-exit-curtain {
+    position: relative;
+    min-height: 24vh;
+    opacity: 1 !important;
+    visibility: visible !important;
+    clip-path: none !important;
+  }
+  .wf-exit-whisper {
     opacity: 1 !important;
     transform: none !important;
   }
-  .wf-square-card {
+  .wf-cine-slide .wf-cine-diagram-wrap,
+  .wf-cine-slide .wf-cine-foot,
+  .wf-proof-content {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .wf-proof-rule {
+    transform: scaleY(1) !important;
+  }
+  .wf-split-frame {
     clip-path: none !important;
   }
   .wf-split-layer.is-b {
+    visibility: visible !important;
     clip-path: inset(50% 0% 0% 0%) !important;
   }
+  .wf-split-wipe-line {
+    display: none !important;
+  }
+  .wf-split-col.is-left,
   .wf-split-col.is-right {
     opacity: 1 !important;
     transform: none !important;
