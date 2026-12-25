@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Plus,
@@ -12,7 +12,33 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNotesStore, NoteStoreItem } from "@/stores/notes-store";
+import { useTelemetryStore } from "@/stores/telemetry-store";
 import { NaturalTypewriter } from "@/components/ui/NaturalTypewriter";
+
+type TargetLanguage =
+  | "Indonesian"
+  | "English"
+  | "Japanese"
+  | "Spanish"
+  | "Mandarin";
+
+const TARGET_LANGUAGES: TargetLanguage[] = [
+  "Indonesian",
+  "English",
+  "Japanese",
+  "Spanish",
+  "Mandarin",
+];
+
+interface TransformPreviewState {
+  action: "expand" | "translate";
+  targetLanguage?: TargetLanguage;
+  output: string;
+  tier: "on-device" | "cloud";
+  engineLabel: string;
+  latencyMs: number;
+  piiSanitized: boolean;
+}
 
 interface AIInspectorProps {
   note: NoteStoreItem;
@@ -25,6 +51,12 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [isFindingRelated, setIsFindingRelated] = useState(false);
   const [isSimplifying, setIsSimplifying] = useState(false);
+  const [isExpanding, setIsExpanding] = useState(false);
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [targetLanguage, setTargetLanguage] =
+    useState<TargetLanguage>("Indonesian");
+  const [transformPreview, setTransformPreview] =
+    useState<TransformPreviewState | null>(null);
 
   const {
     notes,
@@ -32,9 +64,15 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
     removeTagFromNote,
     setActiveNoteId,
     setSelectedTag,
+    createNote,
     updateNote,
     linkNotes,
   } = useNotesStore();
+  const logOperation = useTelemetryStore((state) => state.logOperation);
+
+  useEffect(() => {
+    setTransformPreview(null);
+  }, [note.id]);
 
   const handleAddTag = (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,12 +125,23 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
         simplifiedText = `${firstSentence}. In plain terms, this concept simplifies complex information into an intuitive building block you can recall quickly.`;
       }
 
-      const latency = Math.round(performance.now() - startMs);
+      const latency = Math.max(28, Math.round(performance.now() - startMs));
       updateNote(note.id, {
         summary: simplifiedText,
         aiMode: "on-device",
-        aiLatencyMs: Math.max(28, latency),
+        aiLatencyMs: latency,
         aiProcessed: true,
+      });
+
+      logOperation({
+        operation: "simplify",
+        tier: "on-device",
+        model: "gemini-nano",
+        noteTitle: note.title || "Untitled Note",
+        noteId: note.id,
+        latencyMs: latency,
+        inputBytes: note.content.length * 2,
+        piiRedacted: false,
       });
 
       toast.success("Simplified on-device (Gemini Nano)");
@@ -156,10 +205,21 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
           linkNotes(note.id, candidate.id);
         });
 
-        const latency = Math.round(performance.now() - startMs);
+        const latency = Math.max(35, Math.round(performance.now() - startMs));
         updateNote(note.id, {
           aiMode: "on-device",
-          aiLatencyMs: Math.max(35, latency),
+          aiLatencyMs: latency,
+        });
+
+        logOperation({
+          operation: "link",
+          tier: "on-device",
+          model: "gemini-nano",
+          noteTitle: note.title || "Untitled Note",
+          noteId: note.id,
+          latencyMs: latency,
+          inputBytes: (note.content?.length || 64) * 2,
+          piiRedacted: false,
         });
 
         toast.success(
@@ -173,6 +233,197 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
     } finally {
       setIsFindingRelated(false);
     }
+  };
+
+  // Transform Manuscript: Expand or Translate (PRD §7.2.2 & AI_SPEC Tasks 8 & 9)
+  const runManuscriptTransform = async (action: "expand" | "translate") => {
+    const rawText = note.content || note.plainText || "";
+    if (rawText.trim().length === 0) {
+      toast.info("Note is empty. Write or paste a passage first.");
+      return;
+    }
+
+    if (action === "expand") setIsExpanding(true);
+    else setIsTranslating(true);
+
+    const startMs = performance.now();
+
+    try {
+      // 1. Attempt Chrome Built-in AI On-Device Session if available
+      const winAi = typeof window !== "undefined" ? (window as any).ai : null;
+      const globalLm =
+        typeof self !== "undefined" ? (self as any).LanguageModel : null;
+      const lmFactory = winAi?.languageModel || globalLm;
+
+      if (lmFactory?.create) {
+        try {
+          const session = await lmFactory.create();
+          const localPrompt =
+            action === "expand"
+              ? `Expand and elaborate on this research note with deeper architectural context, practical implications, and structured Markdown subheadings:\n\nTitle: ${note.title}\n\n${rawText.slice(0, 2200)}`
+              : `Translate this research note accurately into ${targetLanguage}, preserving Markdown structure and code blocks:\n\nTitle: ${note.title}\n\n${rawText.slice(0, 2200)}`;
+          const localOut = await session.prompt(localPrompt);
+          session.destroy?.();
+
+          if (localOut && localOut.trim().length > 0) {
+            const latencyMs = Math.max(
+              32,
+              Math.round(performance.now() - startMs)
+            );
+            setTransformPreview({
+              action,
+              targetLanguage:
+                action === "translate" ? targetLanguage : undefined,
+              output: localOut.trim(),
+              tier: "on-device",
+              engineLabel: "Gemini Nano · Local",
+              latencyMs,
+              piiSanitized: false,
+            });
+
+            logOperation({
+              operation: action,
+              tier: "on-device",
+              model: "gemini-nano",
+              noteTitle: note.title || "Untitled Note",
+              noteId: note.id,
+              latencyMs,
+              inputBytes: rawText.length * 2,
+              piiRedacted: false,
+            });
+
+            toast.success(
+              action === "expand"
+                ? "Expansion drafted locally (Gemini Nano)"
+                : `Translated to ${targetLanguage} locally`
+            );
+            return;
+          }
+        } catch {
+          // Proceed to sanitized Firebase AI Logic hybrid endpoint
+        }
+      }
+
+      // 2. Sanitized Hybrid Cloud / Deterministic Fallback Endpoint
+      const res = await fetch("/api/ai/transform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          title: note.title,
+          content: rawText,
+          targetLanguage: action === "translate" ? targetLanguage : undefined,
+        }),
+      });
+
+      if (!res.ok) throw new Error("Transform request failed");
+      const data = await res.json();
+
+      const isCloud = data.mode === "cloud";
+      const tier: "on-device" | "cloud" = isCloud ? "cloud" : "on-device";
+      const engineLabel = isCloud
+        ? "Gemini 3.8 Flash · Sanitized"
+        : "Local Transform · Sovereign";
+
+      setTransformPreview({
+        action,
+        targetLanguage: action === "translate" ? targetLanguage : undefined,
+        output: data.output,
+        tier,
+        engineLabel,
+        latencyMs: data.latencyMs,
+        piiSanitized: Boolean(data.piiSanitized),
+      });
+
+      logOperation({
+        operation: action,
+        tier,
+        model: isCloud ? "gemini-3.8-flash" : "local-transform-engine",
+        noteTitle: note.title || "Untitled Note",
+        noteId: note.id,
+        latencyMs: data.latencyMs,
+        inputBytes: rawText.length * 2,
+        piiRedacted: Boolean(data.piiSanitized) || isCloud,
+      });
+
+      toast.success(
+        action === "expand"
+          ? "Expansion ready for review"
+          : `Translation (${targetLanguage}) ready for review`
+      );
+    } catch {
+      toast.error(
+        action === "expand"
+          ? "Could not expand manuscript."
+          : "Could not translate manuscript."
+      );
+    } finally {
+      setIsExpanding(false);
+      setIsTranslating(false);
+    }
+  };
+
+  const toPlainText = (md: string) =>
+    md
+      .replace(/#+\s/g, "")
+      .replace(/[`*_[\]>]/g, "")
+      .trim();
+
+  const handleApplyTransform = (mode: "append" | "replace" | "new") => {
+    if (!transformPreview) return;
+
+    if (mode === "append") {
+      const nextContent = `${note.content.trim()}\n\n---\n\n${transformPreview.output}`;
+      updateNote(note.id, {
+        content: nextContent,
+        plainText: toPlainText(nextContent),
+        aiMode: transformPreview.tier === "cloud" ? "cloud" : "on-device",
+        aiLatencyMs: transformPreview.latencyMs,
+        aiProcessed: true,
+      });
+      toast.success("Appended to active manuscript");
+      setTransformPreview(null);
+      return;
+    }
+
+    if (mode === "replace") {
+      updateNote(note.id, {
+        content: transformPreview.output,
+        plainText: toPlainText(transformPreview.output),
+        aiMode: transformPreview.tier === "cloud" ? "cloud" : "on-device",
+        aiLatencyMs: transformPreview.latencyMs,
+        aiProcessed: true,
+      });
+      toast.success("Replaced active manuscript content");
+      setTransformPreview(null);
+      return;
+    }
+
+    const suffixTag =
+      transformPreview.action === "expand"
+        ? "expanded"
+        : (transformPreview.targetLanguage || "translated").toLowerCase();
+    const newTitle =
+      transformPreview.action === "expand"
+        ? `${note.title || "Untitled"} (Expanded)`
+        : `${note.title || "Untitled"} (${transformPreview.targetLanguage})`;
+
+    const created = createNote({
+      title: newTitle,
+      content: transformPreview.output,
+      plainText: toPlainText(transformPreview.output),
+      tags: Array.from(new Set([...note.tags, suffixTag])).slice(0, 6),
+      isClip: false,
+      linkedNoteIds: [note.id],
+      summary: toPlainText(transformPreview.output).slice(0, 160),
+      aiProcessed: true,
+      aiMode: transformPreview.tier === "cloud" ? "cloud" : "on-device",
+      aiLatencyMs: transformPreview.latencyMs,
+    });
+    linkNotes(note.id, created.id);
+    setActiveNoteId(created.id);
+    setTransformPreview(null);
+    toast.success("Saved as new linked note");
   };
 
   const linkedNotes = notes.filter((n) => note.linkedNoteIds?.includes(n.id));
@@ -281,6 +532,115 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
               </p>
             )}
           </div>
+        </section>
+
+        {/* Transform Manuscript: Expand & Translate */}
+        <section className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-[var(--text-primary)]">
+              Transform Manuscript
+            </h3>
+            <span className="text-[11px] font-mono text-[var(--text-muted)]">
+              Safe preview
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => runManuscriptTransform("expand")}
+            disabled={isExpanding || isTranslating}
+            className="w-full py-2 px-3 bg-[var(--bg-primary)] border border-[var(--border)] hover:border-[var(--text-primary)] text-xs font-medium text-[var(--text-primary)] transition-colors disabled:opacity-40 cursor-pointer flex items-center justify-between"
+          >
+            <span>
+              {isExpanding ? "Expanding manuscript..." : "Expand Note"}
+            </span>
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">
+              Depth +
+            </span>
+          </button>
+
+          <div className="flex gap-1.5">
+            <select
+              aria-label="Target translation language"
+              value={targetLanguage}
+              onChange={(e) =>
+                setTargetLanguage(e.target.value as TargetLanguage)
+              }
+              disabled={isExpanding || isTranslating}
+              className="flex-1 h-8 px-2.5 bg-[var(--bg-primary)] border border-[var(--border)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-highlight)]"
+            >
+              {TARGET_LANGUAGES.map((lang) => (
+                <option key={lang} value={lang}>
+                  {lang}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => runManuscriptTransform("translate")}
+              disabled={isExpanding || isTranslating}
+              className="h-8 px-3 bg-[var(--bg-primary)] border border-[var(--border)] hover:border-[var(--text-primary)] text-xs font-medium text-[var(--text-primary)] transition-colors disabled:opacity-40 cursor-pointer shrink-0"
+            >
+              {isTranslating ? "Translating..." : "Translate"}
+            </button>
+          </div>
+
+          {transformPreview && (
+            <div className="p-3 bg-[var(--bg-primary)] border border-[var(--text-primary)] dark:border-[var(--accent-lime)] space-y-2.5">
+              <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--border)]">
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-[var(--text-primary)]">
+                    {transformPreview.action === "expand"
+                      ? "Expanded Draft"
+                      : `Translated · ${transformPreview.targetLanguage}`}
+                  </div>
+                  <div className="font-mono text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                    {transformPreview.engineLabel} · {transformPreview.latencyMs}ms
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTransformPreview(null)}
+                  aria-label="Dismiss preview"
+                  className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="max-h-48 overflow-y-auto text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap font-mono">
+                {transformPreview.output}
+              </div>
+
+              <div className="grid grid-cols-3 border border-[var(--border)] divide-x divide-[var(--border)] pt-0">
+                <button
+                  type="button"
+                  onClick={() => handleApplyTransform("append")}
+                  className="py-1.5 px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
+                  title="Append below current note"
+                >
+                  Append
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleApplyTransform("replace")}
+                  className="py-1.5 px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
+                  title="Replace current note content"
+                >
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleApplyTransform("new")}
+                  className="py-1.5 px-2 text-[11px] font-medium bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] transition-colors cursor-pointer"
+                  title="Save as a new linked note"
+                >
+                  Save New
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Tags */}

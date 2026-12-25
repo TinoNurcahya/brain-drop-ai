@@ -8,6 +8,10 @@ import { toast } from "sonner";
 import { Download, ArrowUpRight } from "lucide-react";
 import { useNotesStore } from "@/stores/notes-store";
 import { useFlashcardStore } from "@/stores/flashcards-store";
+import {
+  useTelemetryStore,
+  buildTelemetryAuditCsv,
+} from "@/stores/telemetry-store";
 import { RollingNumberCounter } from "@/components/ui/RollingNumberCounter";
 
 type AuditFilter = "all" | "local" | "cloud";
@@ -17,11 +21,14 @@ export default function DashboardPage() {
   const reducedMotion = useReducedMotion();
 
   const notes = useNotesStore((state) => state.notes);
+  const isDemoMode = useNotesStore((state) => state.isDemoMode);
   const setActiveNoteId = useNotesStore((state) => state.setActiveNoteId);
   const setSelectedTag = useNotesStore((state) => state.setSelectedTag);
   const cards = useFlashcardStore((state) => state.cards);
+  const telemetryRecords = useTelemetryStore((state) => state.records);
 
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number>(29);
   const [auditFilter, setAuditFilter] = useState<AuditFilter>("all");
 
@@ -37,8 +44,12 @@ export default function DashboardPage() {
 
     const onDeviceNotes = notes.filter((n) => n.aiMode !== "cloud");
     const cloudNotes = notes.filter((n) => n.aiMode === "cloud");
-    const totalOps = Math.max(1, onDeviceNotes.length + cloudNotes.length);
-    const onDeviceRatio = Math.round((onDeviceNotes.length / totalOps) * 100);
+    const liveLocalOps = telemetryRecords.filter((r) => r.tier === "on-device").length;
+    const liveCloudOps = telemetryRecords.filter((r) => r.tier === "cloud").length;
+    const onDeviceOpsCount = onDeviceNotes.length + liveLocalOps;
+    const cloudOpsCount = cloudNotes.length + liveCloudOps;
+    const totalOps = Math.max(1, onDeviceOpsCount + cloudOpsCount);
+    const onDeviceRatio = Math.round((onDeviceOpsCount / totalOps) * 100);
 
     const bytesStored = notes.reduce(
       (acc, note) =>
@@ -65,15 +76,15 @@ export default function DashboardPage() {
       totalClips: clips.length,
       totalFlashcards: cards.length,
       totalConnections: Math.ceil(connectionCount / 2),
-      onDeviceOps: onDeviceNotes.length,
-      cloudOps: cloudNotes.length,
+      onDeviceOps: onDeviceOpsCount,
+      cloudOps: cloudOpsCount,
       onDeviceRatio,
       bytesStored: Math.max(28400, bytesStored * 2),
       avgOnDeviceLatency,
       avgCloudLatency,
       speedupFactor,
     };
-  }, [notes, cards]);
+  }, [notes, cards, telemetryRecords]);
 
   // Dynamic Topic Tags Aggregation
   const topicData = useMemo(() => {
@@ -219,6 +230,33 @@ export default function DashboardPage() {
     }
   };
 
+  // Telemetry Audit Ledger CSV Exporter (PRD §7.6.2)
+  const handleExportAuditCsv = () => {
+    setIsExportingCsv(true);
+    try {
+      const dateStamp = new Date().toISOString().split("T")[0];
+      const csvContent = buildTelemetryAuditCsv(telemetryRecords, notes);
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `braindrop-telemetry-audit-${dateStamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      const totalRows = telemetryRecords.length + notes.length;
+      toast.success("Telemetry audit log exported", {
+        description: `${totalRows} hybrid inference records downloaded as CSV.`,
+      });
+    } catch {
+      toast.error("Failed to export telemetry CSV.");
+    } finally {
+      setIsExportingCsv(false);
+    }
+  };
+
   const openNoteInWorkspace = (noteId: string) => {
     setSelectedTag(null);
     setActiveNoteId(noteId);
@@ -260,15 +298,27 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportVaultMarkdown}
-          disabled={isExporting}
-          className="h-11 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center gap-2.5 cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-45"
-        >
-          <Download className="w-4 h-4" aria-hidden="true" />
-          <span>{isExporting ? "Exporting..." : "Export Vault (.md)"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto shrink-0">
+          {!isDemoMode && (
+            <Link
+              href="/demo"
+              className="h-11 px-4 border border-[var(--border)] hover:border-[var(--text-primary)] text-sm font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-1.5"
+            >
+              <span>Demo Sandbox</span>
+              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          )}
+
+          <button
+            type="button"
+            onClick={handleExportVaultMarkdown}
+            disabled={isExporting}
+            className="h-11 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-45"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span>{isExporting ? "Exporting..." : "Export Vault (.md)"}</span>
+          </button>
+        </div>
       </header>
 
       {/* Band 1: Monumental On-Device Ratio + 4 Inline Hairline Vault Counters */}
@@ -544,43 +594,65 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div
-            className="inline-flex items-center gap-5 border-b border-[var(--border)]"
-            role="tablist"
-            aria-label="Filter audit entries by engine"
-          >
-            {(
-              [
-                { id: "all", label: `All (${notes.length})` },
-                { id: "local", label: `On-Device (${metrics.onDeviceOps})` },
-                { id: "cloud", label: `Cloud (${metrics.cloudOps})` },
-              ] as const
-            ).map((tab) => {
-              const active = auditFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setAuditFilter(tab.id)}
-                  className={`relative pb-2 text-sm font-medium transition-colors cursor-pointer ${
-                    active
-                      ? "text-[var(--text-primary)]"
-                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {active && (
-                    <motion.span
-                      layoutId="wf-audit-tab-line"
-                      className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]"
-                      transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                    />
-                  )}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-4">
+            <div
+              className="inline-flex items-center gap-5 border-b border-[var(--border)]"
+              role="tablist"
+              aria-label="Filter audit entries by engine"
+            >
+              {(
+                [
+                  { id: "all", label: `All (${notes.length})` },
+                  {
+                    id: "local",
+                    label: `On-Device (${notes.filter((n) => n.aiMode !== "cloud").length})`,
+                  },
+                  {
+                    id: "cloud",
+                    label: `Cloud (${notes.filter((n) => n.aiMode === "cloud").length})`,
+                  },
+                ] as const
+              ).map((tab) => {
+                const active = auditFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setAuditFilter(tab.id)}
+                    className={`relative pb-2 text-sm font-medium transition-colors cursor-pointer ${
+                      active
+                        ? "text-[var(--text-primary)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {active && (
+                      <motion.span
+                        layoutId="wf-audit-tab-line"
+                        className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]"
+                        transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleExportAuditCsv}
+              disabled={isExportingCsv}
+              className="h-9 px-3.5 border border-[var(--border)] hover:border-[var(--text-primary)] text-xs font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-45"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {isExportingCsv
+                  ? "Exporting..."
+                  : `Export CSV (${telemetryRecords.length + notes.length})`}
+              </span>
+            </button>
           </div>
         </div>
 

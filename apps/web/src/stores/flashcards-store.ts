@@ -1,5 +1,8 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
+import { DEMO_SANDBOX_CARDS } from "@/lib/demo-fixtures";
+
+const PERSONAL_CARDS_BACKUP_KEY = "braindrop_personal_cards_backup";
 
 export interface FlashcardItem {
   id: string;
@@ -124,6 +127,7 @@ interface FlashcardsState {
   cards: FlashcardItem[];
   selectedTopic: string | null;
   selectedBoxFilter: number | null;
+  isDemoMode: boolean;
 
   // Actions
   setSelectedTopic: (topic: string | null) => void;
@@ -139,14 +143,18 @@ interface FlashcardsState {
   deleteCard: (id: string) => void;
   recordReview: (id: string, rating: "again" | "good" | "easy") => void;
   resetDeckToSeeds: () => void;
+  enterDemoSandbox: () => void;
+  resetDemoSandbox: () => void;
+  exitDemoSandbox: () => void;
 }
 
 export const useFlashcardStore = create<FlashcardsState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       cards: INITIAL_SEED_CARDS,
       selectedTopic: null,
       selectedBoxFilter: null,
+      isDemoMode: false,
 
       setSelectedTopic: (selectedTopic) => set({ selectedTopic }),
       setSelectedBoxFilter: (selectedBoxFilter) => set({ selectedBoxFilter }),
@@ -224,10 +232,65 @@ export const useFlashcardStore = create<FlashcardsState>()(
       },
 
       resetDeckToSeeds: () => {
-        set({
-          cards: INITIAL_SEED_CARDS,
+        set((state) => ({
+          cards: state.isDemoMode ? DEMO_SANDBOX_CARDS : INITIAL_SEED_CARDS,
           selectedTopic: null,
           selectedBoxFilter: null,
+        }));
+      },
+
+      enterDemoSandbox: () => {
+        const current = get();
+        if (typeof window !== "undefined" && !current.isDemoMode) {
+          try {
+            sessionStorage.setItem(
+              PERSONAL_CARDS_BACKUP_KEY,
+              JSON.stringify(current.cards)
+            );
+          } catch {
+            // Ignore sessionStorage quota errors
+          }
+        }
+
+        set({
+          cards: DEMO_SANDBOX_CARDS,
+          selectedTopic: null,
+          selectedBoxFilter: null,
+          isDemoMode: true,
+        });
+      },
+
+      resetDemoSandbox: () => {
+        set({
+          cards: DEMO_SANDBOX_CARDS,
+          selectedTopic: null,
+          selectedBoxFilter: null,
+          isDemoMode: true,
+        });
+      },
+
+      exitDemoSandbox: () => {
+        let restored: FlashcardItem[] | null = null;
+        if (typeof window !== "undefined") {
+          try {
+            const raw = sessionStorage.getItem(PERSONAL_CARDS_BACKUP_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw) as FlashcardItem[];
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                restored = parsed;
+              }
+              sessionStorage.removeItem(PERSONAL_CARDS_BACKUP_KEY);
+            }
+          } catch {
+            // Fall back cleanly
+          }
+        }
+
+        set({
+          cards: restored ?? INITIAL_SEED_CARDS,
+          selectedTopic: null,
+          selectedBoxFilter: null,
+          isDemoMode: false,
         });
       },
     }),

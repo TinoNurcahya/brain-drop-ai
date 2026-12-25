@@ -3,15 +3,12 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
-interface SparkParticle {
+interface ClickRipple {
   x: number;
   y: number;
-  vx: number;
-  vy: number;
   radius: number;
-  color: string;
+  maxRadius: number;
   alpha: number;
-  decay: number;
 }
 
 export function FluidCursor() {
@@ -19,8 +16,9 @@ export function FluidCursor() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    // Workspace-only: canonical landing page ("/") keeps native OS cursor
     if (pathname === "/") return;
-    // Disable on touch devices or reduced motion
+
     if (
       typeof window === "undefined" ||
       window.matchMedia("(pointer: coarse)").matches ||
@@ -35,176 +33,244 @@ export function FluidCursor() {
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const onResize = () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+    const resizeCanvas = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    window.addEventListener("resize", onResize, { passive: true });
 
-    const mouse = {
-      x: -100,
-      y: -100,
-      targetX: -100,
-      targetY: -100,
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas, { passive: true });
+
+    const state = {
+      targetX: -120,
+      targetY: -120,
+      ringX: -120,
+      ringY: -120,
+      dotX: -120,
+      dotY: -120,
+      radius: 13,
+      targetRadius: 13,
+      opacity: 0,
+      targetOpacity: 0,
+      hoverMix: 0,
+      pressMix: 0,
       visible: false,
-      isHoveringInteractive: false,
+      isInteractive: false,
+      isTextZone: false,
+      isPressed: false,
     };
 
-    // Single-accent 60-30-10 compliant particle tones per theme
-    const getSparkPalette = () => {
-      const isLight = document.documentElement.dataset.theme === "light";
-      return isLight
-        ? [
-            "rgba(17, 108, 116, ", // primary deep teal accent
-            "rgba(24, 128, 138, ", // subtle teal derivative
-            "rgba(28, 25, 23, ",   // neutral charcoal ink fleck
-          ]
-        : [
-            "rgba(121, 217, 222, ", // primary oceanic cyan accent
-            "rgba(165, 232, 236, ", // luminous cyan tint
-            "rgba(238, 234, 225, ", // warm chalk ink spark
-          ];
-    };
+    const ripples: ClickRipple[] = [];
 
-    const particles: SparkParticle[] = [];
-    const maxParticles = 40;
-    let lastSparkTime = 0;
+    const classifyTarget = (target: HTMLElement | null) => {
+      if (!target) {
+        state.isInteractive = false;
+        state.isTextZone = false;
+        return;
+      }
+
+      const textEl = target.closest(
+        'textarea, input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]), .ProseMirror, [contenteditable="true"]'
+      );
+      if (textEl) {
+        state.isTextZone = true;
+        state.isInteractive = false;
+        return;
+      }
+
+      state.isTextZone = false;
+      state.isInteractive = Boolean(
+        target.closest(
+          'button, a, select, summary, [role="button"], [role="tab"], .interactive-target'
+        )
+      );
+    };
 
     const onMouseMove = (e: MouseEvent) => {
-      mouse.targetX = e.clientX;
-      mouse.targetY = e.clientY;
-      mouse.visible = true;
+      if (!state.visible) {
+        state.ringX = e.clientX;
+        state.ringY = e.clientY;
+        state.dotX = e.clientX;
+        state.dotY = e.clientY;
+      }
+      state.targetX = e.clientX;
+      state.targetY = e.clientY;
+      state.visible = true;
+      classifyTarget(e.target as HTMLElement | null);
+    };
 
-      const target = e.target as HTMLElement | null;
-      mouse.isHoveringInteractive = !!(
-        target?.closest("button") ||
-        target?.closest("a") ||
-        target?.closest("[role='button']") ||
-        target?.closest(".interactive-target")
-      );
-
-      const now = performance.now();
-      if (now - lastSparkTime > 24 && particles.length < maxParticles) {
-        lastSparkTime = now;
-        const palette = getSparkPalette();
-        const colorBase = palette[Math.floor(Math.random() * palette.length)];
-        const angle = Math.random() * Math.PI * 2;
-        const speed = Math.random() * 1.25 + 0.25;
-
-        particles.push({
+    const onMouseDown = (e: MouseEvent) => {
+      state.isPressed = true;
+      if (ripples.length < 6) {
+        ripples.push({
           x: e.clientX,
           y: e.clientY,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          radius: Math.random() * 2.0 + 0.9,
-          color: colorBase,
-          alpha: 0.78,
-          decay: Math.random() * 0.024 + 0.016,
+          radius: state.isInteractive ? 14 : 9,
+          maxRadius: state.isInteractive ? 36 : 28,
+          alpha: 0.62,
         });
       }
     };
 
+    const onMouseUp = () => {
+      state.isPressed = false;
+    };
+
     const onMouseLeave = () => {
-      mouse.visible = false;
+      state.visible = false;
+      state.isPressed = false;
     };
 
     window.addEventListener("mousemove", onMouseMove, { passive: true });
+    window.addEventListener("mousedown", onMouseDown, { passive: true });
+    window.addEventListener("mouseup", onMouseUp, { passive: true });
     document.addEventListener("mouseleave", onMouseLeave);
 
-    let animationId: number;
+    let animationId = 0;
 
     const render = () => {
-      if (document.documentElement.getAttribute("data-theme-transition") === "iris") {
-        animationId = requestAnimationFrame(render);
+      animationId = requestAnimationFrame(render);
+
+      const transitionMode = document.documentElement.getAttribute(
+        "data-theme-transition"
+      );
+      if (transitionMode === "venom" || transitionMode === "iris") {
+        ctx.clearRect(0, 0, width, height);
         return;
       }
-      animationId = requestAnimationFrame(render);
+
       ctx.clearRect(0, 0, width, height);
 
-      mouse.x += (mouse.targetX - mouse.x) * 0.22;
-      mouse.y += (mouse.targetY - mouse.y) * 0.22;
+      // Weighted archival inertia for outer reticle, near-instant core dot
+      state.ringX += (state.targetX - state.ringX) * 0.19;
+      state.ringY += (state.targetY - state.ringY) * 0.19;
+      state.dotX += (state.targetX - state.dotX) * 0.58;
+      state.dotY += (state.targetY - state.dotY) * 0.58;
 
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.alpha -= p.decay;
+      state.targetRadius = state.isInteractive
+        ? 21
+        : state.isTextZone
+          ? 7.5
+          : 13;
+      state.targetOpacity = !state.visible
+        ? 0
+        : state.isTextZone
+          ? 0.24
+          : 1;
 
-        if (p.alpha <= 0) {
-          particles.splice(i, 1);
+      state.radius += (state.targetRadius - state.radius) * 0.22;
+      state.opacity += (state.targetOpacity - state.opacity) * 0.2;
+      state.hoverMix += ((state.isInteractive ? 1 : 0) - state.hoverMix) * 0.2;
+      state.pressMix += ((state.isPressed ? 1 : 0) - state.pressMix) * 0.3;
+
+      const isDark = document.documentElement.dataset.theme === "dark";
+
+      // 1. Sharp 1px Click Ripples (Zero blur, 60-30-10 compliant)
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const r = ripples[i];
+        r.radius += (r.maxRadius - r.radius) * 0.17 + 0.45;
+        r.alpha -= 0.036;
+
+        if (r.alpha <= 0.01) {
+          ripples.splice(i, 1);
           continue;
         }
 
         ctx.save();
-        ctx.fillStyle = `${p.color}${p.alpha})`;
+        ctx.strokeStyle = isDark
+          ? `rgba(231, 231, 43, ${r.alpha.toFixed(3)})`
+          : `rgba(18, 17, 14, ${r.alpha.toFixed(3)})`;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state.opacity <= 0.01) return;
+
+      const activeRadius = state.radius * (1 - state.pressMix * 0.16);
+      const h = state.hoverMix;
+
+      ctx.save();
+      ctx.globalAlpha = state.opacity;
+
+      // 2. Subtle Acid-Lime flat tint inside ring strictly on interactive hover (no blur/glow)
+      if (h > 0.03) {
+        ctx.fillStyle = isDark
+          ? `rgba(231, 231, 43, ${(0.11 * h).toFixed(3)})`
+          : `rgba(231, 231, 43, ${(0.24 * h).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(state.ringX, state.ringY, activeRadius, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
 
-      if (mouse.visible) {
-        const isLight = document.documentElement.dataset.theme === "light";
-        ctx.save();
-
-        if (mouse.isHoveringInteractive) {
-          ctx.strokeStyle = isLight
-            ? "rgba(17, 108, 116, 0.72)"
-            : "rgba(121, 217, 222, 0.78)";
-          ctx.lineWidth = 1.35;
-          ctx.beginPath();
-          ctx.arc(mouse.x, mouse.y, 17, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.fillStyle = isLight
-            ? "rgba(17, 108, 116, 0.9)"
-            : "rgba(121, 217, 222, 0.92)";
-          ctx.beginPath();
-          ctx.arc(mouse.x, mouse.y, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          const gradient = ctx.createRadialGradient(
-            mouse.x,
-            mouse.y,
-            0,
-            mouse.x,
-            mouse.y,
-            11
-          );
-          if (isLight) {
-            gradient.addColorStop(0, "rgba(17, 108, 116, 0.65)");
-            gradient.addColorStop(0.4, "rgba(17, 108, 116, 0.2)");
-            gradient.addColorStop(1, "rgba(17, 108, 116, 0)");
-          } else {
-            gradient.addColorStop(0, "rgba(121, 217, 222, 0.85)");
-            gradient.addColorStop(0.4, "rgba(121, 217, 222, 0.28)");
-            gradient.addColorStop(1, "rgba(121, 217, 222, 0)");
-          }
-
-          ctx.fillStyle = gradient;
-          ctx.beginPath();
-          ctx.arc(mouse.x, mouse.y, 11, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = isLight ? "#1c1917" : "#eeeae1";
-          ctx.beginPath();
-          ctx.arc(mouse.x, mouse.y, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        ctx.restore();
+      // 3. Crisp 1px Archival Reticle Ring
+      if (isDark) {
+        ctx.strokeStyle =
+          h > 0.45
+            ? `rgba(231, 231, 43, ${(0.72 + 0.24 * h).toFixed(3)})`
+            : `rgba(255, 252, 248, ${(0.38 + 0.34 * h).toFixed(3)})`;
+      } else {
+        ctx.strokeStyle = `rgba(18, 17, 14, ${(0.38 + 0.5 * h).toFixed(3)})`;
       }
+      ctx.lineWidth = 1 + 0.25 * h;
+      ctx.beginPath();
+      ctx.arc(state.ringX, state.ringY, activeRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 4. Precision cardinal ticks emerge on interactive hover
+      if (h > 0.12) {
+        const tickLen = 3.2 * h;
+        const innerR = activeRadius - 1;
+        const outerR = activeRadius + tickLen;
+        ctx.strokeStyle = isDark
+          ? `rgba(231, 231, 43, ${(0.9 * h).toFixed(3)})`
+          : `rgba(18, 17, 14, ${(0.82 * h).toFixed(3)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        // Top, Right, Bottom, Left micro-ticks
+        ctx.moveTo(state.ringX, state.ringY - innerR);
+        ctx.lineTo(state.ringX, state.ringY - outerR);
+        ctx.moveTo(state.ringX + innerR, state.ringY);
+        ctx.lineTo(state.ringX + outerR, state.ringY);
+        ctx.moveTo(state.ringX, state.ringY + innerR);
+        ctx.lineTo(state.ringX, state.ringY + outerR);
+        ctx.moveTo(state.ringX - innerR, state.ringY);
+        ctx.lineTo(state.ringX - outerR, state.ringY);
+        ctx.stroke();
+      }
+
+      // 5. Sharp Core Dot (Obsidian ink on Parchment; Acid-Lime / Parchment on Obsidian)
+      const dotRadius = (2.1 + 0.65 * h) * (1 - state.pressMix * 0.2);
+      ctx.fillStyle = isDark
+        ? h > 0.45
+          ? "#E7E72B"
+          : "#FFFCF8"
+        : "#12110E";
+      ctx.beginPath();
+      ctx.arc(state.dotX, state.dotY, dotRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
     };
 
     render();
 
     return () => {
       cancelAnimationFrame(animationId);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", resizeCanvas);
       window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mouseup", onMouseUp);
       document.removeEventListener("mouseleave", onMouseLeave);
     };
   }, [pathname]);

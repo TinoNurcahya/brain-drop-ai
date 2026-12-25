@@ -8,7 +8,7 @@ import { KnowledgeGraphCanvas } from "@/components/graph/KnowledgeGraphCanvas";
 
 export default function GraphPage() {
   const router = useRouter();
-  const { notes, setActiveNoteId, resetToSeeds } = useNotesStore();
+  const { notes, isDemoMode, setActiveNoteId, resetToSeeds } = useNotesStore();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -61,7 +61,11 @@ export default function GraphPage() {
   };
 
   return (
-    <div className="-mt-4 sm:-mt-8 h-[calc(100vh-4rem)] flex flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div
+      className={`-mt-4 sm:-mt-8 ${
+        isDemoMode ? "h-[calc(100vh-6.25rem)]" : "h-[calc(100vh-4rem)]"
+      } flex flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]`}
+    >
       {/* Hairline Top Toolbar */}
       <header className="px-5 sm:px-8 py-3 border-b border-[var(--border)] bg-[var(--bg-primary)] flex flex-wrap items-center justify-between gap-4 shrink-0 z-10">
         <div className="flex items-baseline gap-4 flex-wrap">

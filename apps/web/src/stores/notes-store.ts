@@ -1,6 +1,9 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { Note } from "@braindrop/core";
+import { DEMO_SANDBOX_NOTES } from "@/lib/demo-fixtures";
+
+const PERSONAL_NOTES_BACKUP_KEY = "braindrop_personal_notes_backup";
 
 export interface NoteStoreItem extends Omit<Note, "createdAt" | "updatedAt"> {
   createdAt: string;
@@ -238,6 +241,7 @@ interface NotesState {
   selectedTag: string | null;
   isAnalyzing: boolean;
   syncStatus: "synced" | "saving" | "offline";
+  isDemoMode: boolean;
 
   // Actions
   setActiveNoteId: (id: string | null) => void;
@@ -264,6 +268,9 @@ interface NotesState {
   addTagToNote: (noteId: string, tag: string) => void;
   removeTagFromNote: (noteId: string, tag: string) => void;
   resetToSeeds: () => void;
+  enterDemoSandbox: () => void;
+  resetDemoSandbox: () => void;
+  exitDemoSandbox: () => void;
 }
 
 export const useNotesStore = create<NotesState>()(
@@ -275,6 +282,7 @@ export const useNotesStore = create<NotesState>()(
       selectedTag: null,
       isAnalyzing: false,
       syncStatus: "synced",
+      isDemoMode: false,
 
       setActiveNoteId: (id) => set({ activeNoteId: id }),
       setSearchQuery: (searchQuery) => set({ searchQuery }),
@@ -496,11 +504,82 @@ export const useNotesStore = create<NotesState>()(
       },
 
       resetToSeeds: () => {
-        set({
-          notes: INITIAL_SEED_NOTES,
-          activeNoteId: "note-1",
+        set((state) => ({
+          notes: state.isDemoMode ? DEMO_SANDBOX_NOTES : INITIAL_SEED_NOTES,
+          activeNoteId: state.isDemoMode ? DEMO_SANDBOX_NOTES[0].id : "note-1",
           searchQuery: "",
           selectedTag: null,
+        }));
+      },
+
+      enterDemoSandbox: () => {
+        const current = get();
+        if (typeof window !== "undefined" && !current.isDemoMode) {
+          try {
+            sessionStorage.setItem(
+              PERSONAL_NOTES_BACKUP_KEY,
+              JSON.stringify({
+                notes: current.notes,
+                activeNoteId: current.activeNoteId,
+              })
+            );
+          } catch {
+            // Ignore sessionStorage quota errors
+          }
+        }
+
+        set({
+          notes: DEMO_SANDBOX_NOTES,
+          activeNoteId: DEMO_SANDBOX_NOTES[0]?.id ?? null,
+          searchQuery: "",
+          selectedTag: null,
+          isDemoMode: true,
+          syncStatus: "synced",
+        });
+      },
+
+      resetDemoSandbox: () => {
+        set({
+          notes: DEMO_SANDBOX_NOTES,
+          activeNoteId: DEMO_SANDBOX_NOTES[0]?.id ?? null,
+          searchQuery: "",
+          selectedTag: null,
+          isDemoMode: true,
+          syncStatus: "synced",
+        });
+      },
+
+      exitDemoSandbox: () => {
+        let restoredNotes: NoteStoreItem[] | null = null;
+        let restoredActiveId: string | null = null;
+
+        if (typeof window !== "undefined") {
+          try {
+            const raw = sessionStorage.getItem(PERSONAL_NOTES_BACKUP_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw) as {
+                notes?: NoteStoreItem[];
+                activeNoteId?: string | null;
+              };
+              if (Array.isArray(parsed.notes) && parsed.notes.length > 0) {
+                restoredNotes = parsed.notes;
+                restoredActiveId =
+                  parsed.activeNoteId ?? parsed.notes[0]?.id ?? null;
+              }
+              sessionStorage.removeItem(PERSONAL_NOTES_BACKUP_KEY);
+            }
+          } catch {
+            // Fall back to default seeds cleanly
+          }
+        }
+
+        set({
+          notes: restoredNotes ?? INITIAL_SEED_NOTES,
+          activeNoteId: restoredActiveId ?? "note-1",
+          searchQuery: "",
+          selectedTag: null,
+          isDemoMode: false,
+          syncStatus: "synced",
         });
       },
     }),
@@ -510,6 +589,7 @@ export const useNotesStore = create<NotesState>()(
       partialize: (state) => ({
         notes: state.notes,
         activeNoteId: state.activeNoteId,
+        isDemoMode: state.isDemoMode,
       }),
     }
   )

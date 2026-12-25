@@ -4,6 +4,7 @@ import { useState } from "react";
 import { X, Copy, Check, ArrowRight, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { NoteStoreItem, useNotesStore } from "@/stores/notes-store";
+import { useTelemetryStore } from "@/stores/telemetry-store";
 import { NaturalTypewriter } from "@/components/ui/NaturalTypewriter";
 
 interface SynthesisStudioModalProps {
@@ -51,6 +52,7 @@ export function SynthesisStudioModal({
 
   const createNote = useNotesStore((state) => state.createNote);
   const setActiveNoteId = useNotesStore((state) => state.setActiveNoteId);
+  const logOperation = useTelemetryStore((state) => state.logOperation);
 
   if (!isOpen) return null;
 
@@ -86,6 +88,20 @@ export function SynthesisStudioModal({
         keyInsights: data.keyInsights || [],
         source: data.source,
         latencyMs: data.latencyMs,
+      });
+
+      const totalBytes = selectedNotes.reduce(
+        (acc, n) => acc + ((n.content?.length || n.plainText?.length || 64) * 2),
+        0
+      );
+      logOperation({
+        operation: "synthesize",
+        tier: "cloud",
+        model: "gemini-3.8-flash",
+        noteTitle: data.title || `Multi-Note Synthesis (${selectedNotes.length})`,
+        latencyMs: data.latencyMs || 420,
+        inputBytes: totalBytes,
+        piiRedacted: true,
       });
 
       toast.success("Research brief generated", {

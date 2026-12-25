@@ -1227,6 +1227,32 @@
   gap: 1.25rem;
 }
 
+.wf-thesis-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem 1.75rem;
+}
+
+.wf-thesis-demo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--wf-ink-2);
+  text-decoration: underline;
+  text-decoration-color: rgba(18, 17, 14, 0.28);
+  text-underline-offset: 5px;
+  transition: color 180ms ease, text-decoration-color 180ms ease;
+}
+
+.wf-thesis-demo-link:hover {
+  color: var(--wf-obsidian);
+  text-decoration-color: var(--wf-obsidian);
+}
+
 /* ==========================================================================
    CHAPTER 02 — SECTION A (CLOCKWISE ORBITAL RING) + BRIDGE +
    SECTION B (SINGLE STICKY 100SVH PORTAL WITH SYMMETRIC & STATIONARY CLIP-PATH)
@@ -2748,7 +2774,7 @@
   border-radius: 0;
   overflow: hidden;
   background: var(--wf-obsidian-card);
-  clip-path: inset(22% 0% 0% 0%);
+  clip-path: inset(20% 20% 20% 20%);
   contain: layout paint style;
   will-change: clip-path;
 }

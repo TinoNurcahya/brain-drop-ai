@@ -88,6 +88,7 @@ export interface WaltonCopy {
     lines: [string, string, string, string];
     lead: string;
     cta: string;
+    demoCta: string;
     scrollNote: string;
   };
   thesis: {
@@ -207,12 +208,14 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
         { label: "Knowledge Graph", href: "/graph" },
         { label: "Flashcards", href: "/flashcards" },
         { label: "Dashboard", href: "/dashboard" },
+        { label: "Demo Sandbox", href: "/demo" },
       ],
     },
     hero: {
       lines: ["WHERE", "IDEAS", "TAKE", "ROOT"],
       lead: "An on-device second brain powered by Chrome Gemini Nano 4 and IndexedDB — keeping your raw thinking local while connecting what matters.",
       cta: "Open BrainDrop",
+      demoCta: "Try 15-note Demo Sandbox",
       scrollNote: "Scroll to trace a thought",
     },
     thesis: {
@@ -563,12 +566,14 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
         { label: "Knowledge Graph", href: "/graph" },
         { label: "Flashcards", href: "/flashcards" },
         { label: "Dashboard", href: "/dashboard" },
+        { label: "Demo Sandbox", href: "/demo" },
       ],
     },
     hero: {
       lines: ["TEMPAT", "GAGASAN", "TUMBUH", "UTUH"],
       lead: "Otak kedua di perangkat berbasis Chrome Gemini Nano 4 dan IndexedDB — menjaga draf pribadimu tetap lokal sembari menautkan hal-hal penting.",
       cta: "Buka BrainDrop",
+      demoCta: "Coba Demo 15 Catatan",
       scrollNote: "Gulir untuk menelusuri alur ide",
     },
     thesis: {

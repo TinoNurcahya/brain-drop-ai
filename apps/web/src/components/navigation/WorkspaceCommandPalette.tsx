@@ -10,6 +10,11 @@ import {
   CornerDownLeft,
 } from "lucide-react";
 import { useNotesStore } from "@/stores/notes-store";
+import { useFlashcardStore } from "@/stores/flashcards-store";
+import {
+  rankNotesSemantically,
+  SemanticMatch,
+} from "@/lib/semantic-search";
 import { useTheme } from "@/components/layout/ThemeProvider";
 
 interface ActionItem {
@@ -28,10 +33,14 @@ export function WorkspaceCommandPalette() {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [semanticMatches, setSemanticMatches] = useState<SemanticMatch[]>([]);
 
   const notes = useNotesStore((s) => s.notes);
+  const isDemoMode = useNotesStore((s) => s.isDemoMode);
   const setActiveNoteId = useNotesStore((s) => s.setActiveNoteId);
   const createNote = useNotesStore((s) => s.createNote);
+  const exitNotesDemo = useNotesStore((s) => s.exitDemoSandbox);
+  const exitCardsDemo = useFlashcardStore((s) => s.exitDemoSandbox);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -70,10 +79,35 @@ export function WorkspaceCommandPalette() {
   useEffect(() => {
     if (isOpen) {
       setQuery("");
+      setSemanticMatches([]);
       setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 40);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setSemanticMatches([]);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const ranked = await rankNotesSemantically(trimmed, notes, {
+        logTelemetry: true,
+      });
+      if (!cancelled) {
+        setSemanticMatches(ranked);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, query, notes]);
 
   const items: ActionItem[] = useMemo(() => {
     const list: ActionItem[] = [];
@@ -131,6 +165,33 @@ export function WorkspaceCommandPalette() {
       },
     });
 
+    list.push(
+      isDemoMode
+        ? {
+            id: "act-exit-demo",
+            category: "Actions",
+            title: "Exit Demo Sandbox",
+            subtitle: "Restore your personal local vault snapshot",
+            meta: "Demo",
+            onSelect: () => {
+              exitNotesDemo();
+              exitCardsDemo();
+              setIsOpen(false);
+            },
+          }
+        : {
+            id: "act-enter-demo",
+            category: "Actions",
+            title: "Launch 15-Note Demo Sandbox",
+            subtitle: "Load Persona Arya evaluation corpus without losing your vault",
+            meta: "/demo",
+            onSelect: () => {
+              router.push("/demo");
+              setIsOpen(false);
+            },
+          }
+    );
+
     notes.slice(0, 30).forEach((note) => {
       list.push({
         id: `note-${note.id}`,
@@ -147,18 +208,56 @@ export function WorkspaceCommandPalette() {
     });
 
     return list;
-  }, [notes, router, setActiveNoteId, createNote, toggleTheme]);
+  }, [
+    notes,
+    isDemoMode,
+    router,
+    setActiveNoteId,
+    createNote,
+    toggleTheme,
+    exitNotesDemo,
+    exitCardsDemo,
+  ]);
 
   const filteredItems = useMemo(() => {
     if (!query.trim()) return items;
-    const q = query.toLowerCase();
-    return items.filter(
+    const q = query.trim().toLowerCase();
+    const lexical = items.filter(
       (item) =>
         item.title.toLowerCase().includes(q) ||
         (item.subtitle && item.subtitle.toLowerCase().includes(q)) ||
         (item.meta && item.meta.toLowerCase().includes(q))
     );
-  }, [items, query]);
+
+    const includedIds = new Set(lexical.map((i) => i.id));
+    const semanticNoteItems: ActionItem[] = [];
+
+    for (const match of semanticMatches) {
+      if (match.matchKind !== "semantic") continue;
+      const itemId = `note-${match.noteId}`;
+      if (includedIds.has(itemId)) continue;
+      const note = notes.find((n) => n.id === match.noteId);
+      if (!note) continue;
+
+      includedIds.add(itemId);
+      semanticNoteItems.push({
+        id: itemId,
+        category: "Notes",
+        title: note.title || "Untitled Note",
+        subtitle: note.tags?.length
+          ? note.tags.map((t) => `#${t}`).join(" ")
+          : "Semantic vault match",
+        meta: `${Math.round(match.score * 100)}% match`,
+        onSelect: () => {
+          setActiveNoteId(note.id);
+          router.push("/notes");
+          setIsOpen(false);
+        },
+      });
+    }
+
+    return [...lexical, ...semanticNoteItems];
+  }, [items, query, semanticMatches, notes, router, setActiveNoteId]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -201,7 +300,7 @@ export function WorkspaceCommandPalette() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to room, note, or action..."
+            placeholder="Search concepts, rooms, notes, or actions..."
             className="flex-1 bg-transparent text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
           />
           <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[11px] font-mono border border-[var(--border)] text-[var(--text-muted)]">

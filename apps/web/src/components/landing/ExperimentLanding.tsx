@@ -5,7 +5,7 @@ import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, ArrowUp, Minus, Plus, Share2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Minus, Plus, Share2, X } from "lucide-react";
 import { sanitize } from "@braindrop/core";
 import { useLocale } from "@/components/layout/LocaleProvider";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
@@ -158,6 +158,7 @@ const FOOTER_PLATES = [
   { key: "/capture", href: "/capture", src: "/images/preview-capture.jpg", alt: "Capture studio plate" },
   { key: "/notes", href: "/notes", src: "/images/preview-notes.jpg", alt: "Notes manuscript studio plate" },
   { key: "/graph", href: "/graph", src: "/images/preview-graph.jpg", alt: "Knowledge graph spatial studio plate" },
+  { key: "/demo", href: "/demo", src: "/images/hybrid-overview.jpg", alt: "Demo evaluation sandbox plate" },
   { key: "/flashcards", href: "/flashcards", src: "/images/preview-flashcards.jpg", alt: "Flashcards linen tray studio plate" },
   { key: "/dashboard", href: "/dashboard", src: "/images/preview-dashboard.jpg", alt: "Dashboard telemetry studio plate" },
 ] as const;
@@ -1151,23 +1152,36 @@ export function ExperimentLanding() {
         });
       }
 
-      // 7. Chapter [06] Obsidian Filmstrip: 1-to-1 clip-path curtain reveal + smooth inner lens parallax
+      // 7. Chapter [06] Obsidian Filmstrip: Orientation-adaptive asynchronous X/Y clip-path expand + inner lens parallax
+      // - Starts at ~60% visible width & height (inset 20% per side), finishes cleanly as frame reaches viewport center
+      // - Portrait frames (01 & 03): Height expands fast first (0.00 -> 0.62), Width follows (0.18 -> 1.00)
+      // - Landscape frame (02): Width expands fast first (0.00 -> 0.62), Height follows (0.18 -> 1.00)
       root.querySelectorAll<HTMLElement>(".wf-film-frame").forEach((frame) => {
         const wrap = frame.querySelector<HTMLElement>(".wf-film-img-wrap");
         const img = frame.querySelector<HTMLElement>("img");
-        let revealP = 0;
+        const isLandscape = frame.classList.contains("is-landscape");
+        let rawReveal = 0;
         let parallaxP = 0;
 
         const syncFrame = () => {
-          const insetTop = 22 * (1 - revealP);
+          const leadAxis = easeOutCubic(invLerp(0.0, 0.62, rawReveal));
+          const lagAxis = easeInOutCubic(invLerp(0.18, 1.0, rawReveal));
+
+          const expandX = isLandscape ? leadAxis : lagAxis;
+          const expandY = isLandscape ? lagAxis : leadAxis;
+
+          const insetX = 20 * (1 - expandX);
+          const insetY = 20 * (1 - expandY);
+
           if (wrap) {
             wrap.style.clipPath =
-              insetTop <= 0.05
+              insetX <= 0.05 && insetY <= 0.05
                 ? "inset(0% 0% 0% 0%)"
-                : `inset(${insetTop.toFixed(2)}% 0% 0% 0%)`;
+                : `inset(${insetY.toFixed(2)}% ${insetX.toFixed(2)}% ${insetY.toFixed(2)}% ${insetX.toFixed(2)}%)`;
           }
           if (img) {
-            const scale = 1.13 - 0.08 * revealP;
+            const combinedReveal = (expandX + expandY) * 0.5;
+            const scale = 1.12 - 0.08 * combinedReveal;
             const driftY = -4.5 + 9.0 * parallaxP;
             img.style.transform = `translate3d(0, ${driftY.toFixed(3)}%, 0) scale(${scale.toFixed(4)})`;
           }
@@ -1177,10 +1191,11 @@ export function ExperimentLanding() {
         ScrollTrigger.create({
           trigger: frame,
           start: "top 92%",
-          end: "top 34%",
+          end: "top 42%",
           scrub: true,
+          invalidateOnRefresh: true,
           onUpdate: (self) => {
-            revealP = easeOutCubic(self.progress);
+            rawReveal = self.progress;
             syncFrame();
           },
         });
@@ -1189,6 +1204,7 @@ export function ExperimentLanding() {
           start: "top bottom",
           end: "bottom top",
           scrub: true,
+          invalidateOnRefresh: true,
           onUpdate: (self) => {
             parallaxP = self.progress;
             syncFrame();
@@ -1350,7 +1366,13 @@ export function ExperimentLanding() {
             <p className="wf-body-max">{c.thesis.sub}</p>
             <div className="wf-thesis-cta">
               <p className="wf-serif-lead">{c.hero.lead}</p>
-              <ConjoinedLink href="/notes" label={c.hero.cta} variant="ink" />
+              <div className="wf-thesis-cta-actions">
+                <ConjoinedLink href="/notes" label={c.hero.cta} variant="ink" />
+                <Link href="/demo" className="wf-thesis-demo-link">
+                  <span>{c.hero.demoCta}</span>
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           </div>
 

@@ -14,6 +14,14 @@ import {
 import { toast } from "sonner";
 import { useFlashcardStore } from "@/stores/flashcards-store";
 import { useNotesStore } from "@/stores/notes-store";
+import { useTelemetryStore } from "@/stores/telemetry-store";
+
+interface DraftFlashcard {
+  draftId: string;
+  question: string;
+  answer: string;
+  difficulty: "easy" | "medium" | "hard";
+}
 
 export default function FlashcardsPage() {
   const reducedMotion = useReducedMotion();
@@ -31,15 +39,21 @@ export default function FlashcardsPage() {
   } = useFlashcardStore();
 
   const { notes } = useNotesStore();
+  const logOperation = useTelemetryStore((state) => state.logOperation);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
 
-  // Modals
+  // Modals & 2-Step AI Draft Review State
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedNoteForAi, setSelectedNoteForAi] = useState<string>("");
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [generatedDrafts, setGeneratedDrafts] = useState<DraftFlashcard[]>([]);
+  const [draftTelemetry, setDraftTelemetry] = useState<{
+    mode: string;
+    latencyMs: number;
+  } | null>(null);
 
   // Manual Card form
   const [manualQuestion, setManualQuestion] = useState("");
@@ -169,6 +183,13 @@ export default function FlashcardsPage() {
     goNext,
   ]);
 
+  const closeGenerateModal = () => {
+    setIsGenerateModalOpen(false);
+    setGeneratedDrafts([]);
+    setDraftTelemetry(null);
+    setSelectedNoteForAi("");
+  };
+
   const handleGenerateAiCards = async () => {
     const targetNote = notes.find((n) => n.id === selectedNoteForAi);
     if (!targetNote) {
@@ -177,6 +198,7 @@ export default function FlashcardsPage() {
     }
 
     setIsGeneratingAi(true);
+    const startMs = performance.now();
     try {
       const res = await fetch("/api/ai/flashcards", {
         method: "POST",
@@ -191,26 +213,115 @@ export default function FlashcardsPage() {
       if (!res.ok) throw new Error("Failed to generate flashcards");
 
       const data = await res.json();
-      const generated = data.cards || [];
+      const generated: Array<{
+        question: string;
+        answer: string;
+        difficulty?: "easy" | "medium" | "hard";
+      }> = data.cards || [];
 
       if (generated.length === 0) {
         toast.warning("No recall questions could be extracted from this note.");
         return;
       }
 
-      addGeneratedCards(
-        targetNote.id,
-        targetNote.tags?.[0] || targetNote.title,
-        generated
+      const latencyMs =
+        data.latencyMs || Math.max(45, Math.round(performance.now() - startMs));
+      const isCloud = data.mode === "cloud";
+
+      setGeneratedDrafts(
+        generated.map((item, idx) => ({
+          draftId: `draft-${Date.now()}-${idx}`,
+          question: item.question || "",
+          answer: item.answer || "",
+          difficulty: item.difficulty || "medium",
+        }))
       );
-      toast.success(`Added ${generated.length} study cards to your deck`);
-      setIsGenerateModalOpen(false);
-      setSelectedNoteForAi("");
+      setDraftTelemetry({
+        mode: isCloud ? "Gemini 3.8 Flash · Sanitized" : "Local Study Engine",
+        latencyMs,
+      });
+
+      logOperation({
+        operation: "flashcard",
+        tier: isCloud ? "cloud" : "on-device",
+        model: isCloud ? "gemini-3.8-flash" : "local-flashcard-engine",
+        noteTitle: targetNote.title || "Untitled Note",
+        noteId: targetNote.id,
+        latencyMs,
+        inputBytes: ((targetNote.content || targetNote.plainText || "").length) * 2,
+        piiRedacted: isCloud,
+      });
+
+      toast.success(
+        `Drafted ${generated.length} cards — review or edit before saving`
+      );
     } catch {
       toast.error("Could not generate flashcards.");
     } finally {
       setIsGeneratingAi(false);
     }
+  };
+
+  const handleUpdateDraft = (
+    draftId: string,
+    updates: Partial<Omit<DraftFlashcard, "draftId">>
+  ) => {
+    setGeneratedDrafts((prev) =>
+      prev.map((d) => (d.draftId === draftId ? { ...d, ...updates } : d))
+    );
+  };
+
+  const handleRemoveDraft = (draftId: string) => {
+    setGeneratedDrafts((prev) => prev.filter((d) => d.draftId !== draftId));
+  };
+
+  const handleAddBlankDraft = () => {
+    setGeneratedDrafts((prev) => [
+      ...prev,
+      {
+        draftId: `draft-${Date.now()}`,
+        question: "",
+        answer: "",
+        difficulty: "medium",
+      },
+    ]);
+  };
+
+  const validDraftCards = useMemo(
+    () =>
+      generatedDrafts.filter(
+        (d) => d.question.trim().length > 0 && d.answer.trim().length > 0
+      ),
+    [generatedDrafts]
+  );
+
+  const handleCommitDraftCards = () => {
+    const targetNote = notes.find((n) => n.id === selectedNoteForAi);
+    if (!targetNote || validDraftCards.length === 0) {
+      toast.error("Keep at least one complete Q&A card to save.");
+      return;
+    }
+
+    addGeneratedCards(
+      targetNote.id,
+      targetNote.tags?.[0] || targetNote.title,
+      validDraftCards.map((d) => ({
+        question: d.question.trim(),
+        answer: d.answer.trim(),
+        difficulty: d.difficulty,
+      }))
+    );
+
+    setSelectedTopic(null);
+    setSelectedBoxFilter(null);
+    setCurrentIndex(0);
+    setIsFlipped(false);
+    toast.success(
+      `Saved ${validDraftCards.length} reviewed ${
+        validDraftCards.length === 1 ? "card" : "cards"
+      } to your Leitner deck`
+    );
+    closeGenerateModal();
   };
 
   const handleManualAdd = (e: React.FormEvent) => {
@@ -697,85 +808,225 @@ export default function FlashcardsPage() {
         </div>
       </section>
 
-      {/* MODAL 1: Generate Flashcards from Note */}
+      {/* MODAL 1: 2-Step Generate & Review Flashcards from Note */}
       {isGenerateModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Generate Flashcards from Note"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay)] backdrop-blur-sm"
-          onClick={() => setIsGenerateModalOpen(false)}
+          onClick={closeGenerateModal}
         >
           <div
-            className="w-full max-w-md bg-[var(--bg-primary)] border border-[var(--border)] shadow-[var(--preview-shadow)] p-6 space-y-5"
+            className={`w-full ${
+              generatedDrafts.length > 0 ? "max-w-2xl" : "max-w-md"
+            } max-h-[86vh] flex flex-col bg-[var(--bg-primary)] border border-[var(--border)] shadow-[var(--preview-shadow)] overflow-hidden`}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[var(--border)]">
+            <div className="px-6 py-4 border-b border-[var(--border)] flex items-start justify-between gap-4 shrink-0">
               <div>
                 <h3 className="font-serif text-xl font-normal text-[var(--text-primary)]">
-                  Generate from Note
+                  {generatedDrafts.length > 0
+                    ? `Review Generated Cards (${validDraftCards.length})`
+                    : "Generate from Note"}
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
-                  Select a vault note to synthesize active-recall cards via sanitized Firebase AI Logic.
+                  {generatedDrafts.length > 0
+                    ? "Edit questions, refine answers, or discard weak prompts before committing to Box 01."
+                    : "Select a vault note to draft active-recall cards via sanitized Firebase AI Logic."}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setIsGenerateModalOpen(false)}
+                onClick={closeGenerateModal}
                 aria-label="Close modal"
-                className="p-1 border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="p-1 border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-2">
-              <label
-                htmlFor="wf-flashcard-note-select"
-                className="block text-xs text-[var(--text-secondary)]"
-              >
-                Source note ({notes.length} available)
-              </label>
-              <select
-                id="wf-flashcard-note-select"
-                value={selectedNoteForAi}
-                onChange={(e) => setSelectedNoteForAi(e.target.value)}
-                className="w-full h-10 px-3 bg-[var(--bg-secondary)] border border-[var(--border)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-highlight)]"
-              >
-                <option value="">Choose a note...</option>
-                {notes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.title}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {generatedDrafts.length === 0 ? (
+              <div className="p-6 space-y-5">
+                <div className="space-y-2">
+                  <label
+                    htmlFor="wf-flashcard-note-select"
+                    className="block text-xs text-[var(--text-secondary)]"
+                  >
+                    Source note ({notes.length} available)
+                  </label>
+                  <select
+                    id="wf-flashcard-note-select"
+                    value={selectedNoteForAi}
+                    onChange={(e) => setSelectedNoteForAi(e.target.value)}
+                    className="w-full h-10 px-3 bg-[var(--bg-secondary)] border border-[var(--border)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-highlight)]"
+                  >
+                    <option value="">Choose a note...</option>
+                    {notes.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <div className="flex justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setIsGenerateModalOpen(false)}
-                className="h-9 px-4 border border-[var(--border)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleGenerateAiCards}
-                disabled={isGeneratingAi || !selectedNoteForAi}
-                className="h-9 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-40"
-              >
-                {isGeneratingAi && (
-                  <RefreshCw
-                    className="w-3.5 h-3.5 animate-spin"
-                    aria-hidden="true"
-                  />
+                <div className="flex justify-end gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={closeGenerateModal}
+                    className="h-9 px-4 border border-[var(--border)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGenerateAiCards}
+                    disabled={isGeneratingAi || !selectedNoteForAi}
+                    className="h-9 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  >
+                    {isGeneratingAi && (
+                      <RefreshCw
+                        className="w-3.5 h-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {isGeneratingAi ? "Drafting cards..." : "Generate Drafts"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {draftTelemetry && (
+                  <div className="px-6 py-2.5 bg-[var(--bg-secondary)]/60 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[var(--text-muted)] shrink-0">
+                    <span className="truncate text-[var(--text-secondary)]">
+                      Source:{" "}
+                      {notes.find((n) => n.id === selectedNoteForAi)?.title ||
+                        "Vault Note"}
+                    </span>
+                    <span>
+                      {draftTelemetry.mode} · {draftTelemetry.latencyMs}ms
+                    </span>
+                  </div>
                 )}
-                <span>
-                  {isGeneratingAi ? "Generating..." : "Generate Cards"}
-                </span>
-              </button>
-            </div>
+
+                <div className="flex-1 overflow-y-auto divide-y divide-[var(--border)] p-6 space-y-5">
+                  {generatedDrafts.map((draft, idx) => (
+                    <div
+                      key={draft.draftId}
+                      className={idx === 0 ? "space-y-3" : "pt-5 space-y-3"}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-mono text-xs text-[var(--text-muted)]">
+                          Draft {String(idx + 1).padStart(2, "0")}
+                        </span>
+
+                        <div className="flex items-center gap-2">
+                          <select
+                            aria-label={`Draft ${idx + 1} difficulty`}
+                            value={draft.difficulty}
+                            onChange={(e) =>
+                              handleUpdateDraft(draft.draftId, {
+                                difficulty: e.target.value as
+                                  | "easy"
+                                  | "medium"
+                                  | "hard",
+                              })
+                            }
+                            className="h-7 px-2 bg-[var(--bg-secondary)] border border-[var(--border)] text-xs font-mono text-[var(--text-primary)] focus:outline-none"
+                          >
+                            <option value="easy">easy</option>
+                            <option value="medium">medium</option>
+                            <option value="hard">hard</option>
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveDraft(draft.draftId)}
+                            aria-label={`Remove draft ${idx + 1}`}
+                            title="Remove draft"
+                            className="h-7 w-7 border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--accent-rose)] hover:border-[var(--accent-rose)] inline-flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <textarea
+                          rows={2}
+                          value={draft.question}
+                          onChange={(e) =>
+                            handleUpdateDraft(draft.draftId, {
+                              question: e.target.value,
+                            })
+                          }
+                          placeholder="Question prompt..."
+                          aria-label={`Draft ${idx + 1} question`}
+                          className="w-full px-3 py-2 bg-[var(--bg-secondary)]/55 border border-[var(--border)] text-sm font-serif text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] resize-none"
+                        />
+
+                        <textarea
+                          rows={2}
+                          value={draft.answer}
+                          onChange={(e) =>
+                            handleUpdateDraft(draft.draftId, {
+                              answer: e.target.value,
+                            })
+                          }
+                          placeholder="Recall answer..."
+                          aria-label={`Draft ${idx + 1} answer`}
+                          className="w-full px-3 py-2 bg-[var(--bg-primary)] border border-[var(--border)] text-sm text-[var(--text-secondary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] resize-none"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="px-6 py-4 border-t border-[var(--border)] bg-[var(--bg-primary)] flex flex-wrap items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGeneratedDrafts([]);
+                        setDraftTelemetry(null);
+                      }}
+                      className="h-9 px-3 border border-[var(--border)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      Change Note
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAddBlankDraft}
+                      className="h-9 px-3 border border-[var(--border)] hover:border-[var(--text-primary)] text-xs text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Add Blank</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={closeGenerateModal}
+                      className="h-9 px-4 border border-[var(--border)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCommitDraftCards}
+                      disabled={validDraftCards.length === 0}
+                      className="h-9 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium cursor-pointer disabled:opacity-40"
+                    >
+                      Save {validDraftCards.length}{" "}
+                      {validDraftCards.length === 1 ? "Card" : "Cards"} to Deck
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

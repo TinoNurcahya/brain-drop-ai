@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu, X, Search } from "lucide-react";
 import { initAppCheck } from "@/lib/firebase";
 import { ThemeToggle } from "./ThemeProvider";
+import { DemoModeBanner, DemoModeSpacer } from "./DemoModeBanner";
 
 const workspaceLinks = [
   { href: "/capture", label: "Capture" },
@@ -65,11 +66,12 @@ export function Navbar() {
     .join(" ");
 
   return (
-    <header className={headerClass}>
-      <a href="#main-content" className="skip-link">
-        Skip to content
-      </a>
-      <nav className="site-nav" aria-label="Workspace navigation">
+    <>
+      <header className={headerClass}>
+        <a href="#main-content" className="skip-link">
+          Skip to content
+        </a>
+        <nav className="site-nav" aria-label="Workspace navigation">
         <Link href="/" className="brand" aria-label="BrainDrop home">
           <span className="brand-mark" aria-hidden="true">
             <span className="brand-mark-letter">B</span>
@@ -140,6 +142,9 @@ export function Navbar() {
           </div>
         )}
       </nav>
+      <DemoModeBanner />
     </header>
+    <DemoModeSpacer />
+    </>
   );
 }

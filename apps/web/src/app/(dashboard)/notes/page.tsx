@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import {
   Search,
   Plus,
@@ -19,6 +19,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNotesStore, NoteStoreItem } from "@/stores/notes-store";
+import {
+  rankNotesSemantically,
+  SemanticMatch,
+} from "@/lib/semantic-search";
 import { TiptapEditor } from "@/components/editor/TiptapEditor";
 import { AIInspector } from "@/components/editor/AIInspector";
 import { SynthesisStudioModal } from "@/components/editor/SynthesisStudioModal";
@@ -30,6 +34,7 @@ export default function NotesPage() {
     searchQuery,
     selectedTag,
     syncStatus,
+    isDemoMode,
     setActiveNoteId,
     setSearchQuery,
     setSelectedTag,
@@ -62,19 +67,75 @@ export default function NotesPage() {
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([]);
   const [isSynthesisModalOpen, setIsSynthesisModalOpen] = useState(false);
 
+  // Debounced On-Device Semantic Search State (~350ms)
+  const [semanticMap, setSemanticMap] = useState<Record<string, SemanticMatch>>(
+    {}
+  );
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      setSemanticMap({});
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const ranked = await rankNotesSemantically(trimmed, notes, {
+        logTelemetry: true,
+      });
+      if (cancelled) return;
+      const nextMap: Record<string, SemanticMatch> = {};
+      for (const match of ranked) {
+        nextMap[match.noteId] = match;
+      }
+      setSemanticMap(nextMap);
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, notes]);
+
   const activeNote = notes.find((n) => n.id === activeNoteId) || notes[0] || null;
 
-  const filteredNotes = notes.filter((n) => {
-    const matchesSearch =
-      searchQuery === "" ||
-      n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      n.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      n.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
+  const filteredNotes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
 
-    const matchesTag = selectedTag === null || n.tags.includes(selectedTag);
+    const tagFiltered = notes.filter(
+      (n) => selectedTag === null || n.tags.includes(selectedTag)
+    );
 
-    return matchesSearch && matchesTag;
-  });
+    if (!q) return tagFiltered;
+
+    const exactList: NoteStoreItem[] = [];
+    const exactIds = new Set<string>();
+
+    for (const n of tagFiltered) {
+      const isLexical =
+        n.title.toLowerCase().includes(q) ||
+        n.content.toLowerCase().includes(q) ||
+        n.tags.some((t) => t.toLowerCase().includes(q));
+      if (isLexical) {
+        exactList.push(n);
+        exactIds.add(n.id);
+      }
+    }
+
+    const semanticExtras = tagFiltered
+      .filter(
+        (n) =>
+          !exactIds.has(n.id) &&
+          semanticMap[n.id]?.matchKind === "semantic"
+      )
+      .sort(
+        (a, b) =>
+          (semanticMap[b.id]?.score ?? 0) - (semanticMap[a.id]?.score ?? 0)
+      );
+
+    return [...exactList, ...semanticExtras];
+  }, [notes, searchQuery, selectedTag, semanticMap]);
 
   const toggleSelectNote = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -240,11 +301,17 @@ ${noteToAnalyze.content.slice(0, 1500)}`;
     : 0;
 
   return (
-    <div className="-mt-4 sm:-mt-8 flex h-[calc(100vh-4rem)] overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)] relative">
+    <div
+      className={`-mt-4 sm:-mt-8 flex ${
+        isDemoMode ? "h-[calc(100vh-6.25rem)]" : "h-[calc(100vh-4rem)]"
+      } overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)] relative`}
+    >
       {/* Mobile Drawer Backdrop */}
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 top-16 z-20 bg-[var(--overlay)] md:hidden"
+          className={`fixed inset-0 ${
+            isDemoMode ? "top-[6.25rem]" : "top-16"
+          } z-20 bg-[var(--overlay)] md:hidden`}
           onClick={() => setIsSidebarOpen(false)}
           aria-hidden="true"
         />
@@ -252,7 +319,11 @@ ${noteToAnalyze.content.slice(0, 1500)}`;
 
       {/* LEFT PANEL: Editorial Vault Index (Overlay drawer on < md, docked column on md+) */}
       {isSidebarOpen && (
-        <aside className="fixed md:relative inset-y-0 left-0 top-16 md:top-0 z-30 w-72 lg:w-80 border-r border-[var(--border)] bg-[var(--bg-primary)] md:bg-[var(--bg-secondary)]/45 flex flex-col shrink-0 shadow-[var(--preview-shadow)] md:shadow-none">
+        <aside
+          className={`fixed md:relative inset-y-0 left-0 ${
+            isDemoMode ? "top-[6.25rem]" : "top-16"
+          } md:top-0 z-30 w-72 lg:w-80 border-r border-[var(--border)] bg-[var(--bg-primary)] md:bg-[var(--bg-secondary)]/45 flex flex-col shrink-0 shadow-[var(--preview-shadow)] md:shadow-none`}
+        >
           {/* Search & Primary Actions */}
           <div className="p-4 border-b border-[var(--border)] space-y-3">
             <div className="relative">
@@ -263,7 +334,7 @@ ${noteToAnalyze.content.slice(0, 1500)}`;
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Filter notes or #tags..."
+                placeholder="Search concepts, notes, or #tags..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-8 py-2 bg-[var(--bg-primary)] border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] transition-colors"
@@ -421,11 +492,19 @@ ${noteToAnalyze.content.slice(0, 1500)}`;
                             : "Draft"}
                       </span>
 
-                      {note.aiProcessed && (
-                        <span className="shrink-0">
-                          {note.aiMode === "cloud" ? "Flash" : "Nano"}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {searchQuery.trim().length >= 2 &&
+                          semanticMap[note.id]?.matchKind === "semantic" && (
+                            <span className="text-[var(--text-primary)]">
+                              {Math.round(semanticMap[note.id].score * 100)}% match
+                            </span>
+                          )}
+                        {note.aiProcessed && (
+                          <span>
+                            {note.aiMode === "cloud" ? "Flash" : "Nano"}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
