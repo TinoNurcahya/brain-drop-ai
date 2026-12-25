@@ -1,24 +1,41 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 
 export default function NotFound() {
   return (
-    <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-4">
-      <span className="font-mono text-xs text-[var(--spatial-amber,#E8A838)] uppercase tracking-wider mb-3">
-        404 // Coordinate Out of Bounds
-      </span>
-      <h1 className="text-4xl sm:text-5xl font-serif text-[var(--text-primary,#EDF3F5)] mb-4">
-        Void Detected
-      </h1>
-      <p className="text-[var(--text-muted,#8C9EAA)] max-w-md mb-8">
-        The neural coordinate or note fragment you are looking for does not exist in the active knowledge topology.
-      </p>
-      <Link
-        href="/"
-        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E8A838] text-[#08090D] font-medium text-sm hover:opacity-90 transition-opacity"
-      >
-        <ArrowLeft size={16} /> Return to Universe
-      </Link>
+    <div className="min-h-[72vh] flex flex-col items-center justify-center text-center px-6 py-16">
+      <div className="max-w-md space-y-6">
+        <div className="font-serif text-7xl sm:text-8xl font-normal tracking-tight leading-none text-[var(--text-primary)]">
+          404
+        </div>
+
+        <div className="space-y-2.5">
+          <h1 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text-primary)]">
+            This page is not in your vault.
+          </h1>
+          <p className="text-base text-[var(--text-secondary)] leading-relaxed">
+            The route you requested does not exist or has been moved. Return to your local workspace or the home monograph.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <Link
+            href="/notes"
+            className="h-10 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center gap-2"
+          >
+            <span>Open Notes</span>
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+
+          <Link
+            href="/"
+            className="h-10 px-5 border border-[var(--border)] hover:border-[var(--text-primary)] text-sm font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-2"
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>Back to Home</span>
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

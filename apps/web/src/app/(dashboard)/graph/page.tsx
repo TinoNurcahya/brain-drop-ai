@@ -2,32 +2,19 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Network,
-  Search,
-  Sparkles,
-  Tag,
-  X,
-  ExternalLink,
-  Layers,
-  ArrowRight,
-  RotateCcw,
-  Plus,
-  Cpu,
-} from "lucide-react";
+import { Search, X, ArrowUpRight, ArrowRight } from "lucide-react";
 import { useNotesStore, NoteStoreItem } from "@/stores/notes-store";
 import { KnowledgeGraphCanvas } from "@/components/graph/KnowledgeGraphCanvas";
 
 export default function GraphPage() {
   const router = useRouter();
-  const { notes, setActiveNoteId, resetToSeeds, createNote } = useNotesStore();
+  const { notes, setActiveNoteId, resetToSeeds } = useNotesStore();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [showAiLinks, setShowAiLinks] = useState(true);
   const [selectedNote, setSelectedNote] = useState<NoteStoreItem | null>(null);
 
-  // Extract all unique tags across notes for filtering
   const allTags = useMemo(() => {
     const set = new Set<string>();
     for (const note of notes) {
@@ -35,10 +22,9 @@ export default function GraphPage() {
         set.add(tag);
       }
     }
-    return Array.from(set);
+    return Array.from(set).sort();
   }, [notes]);
 
-  // Calculate approximate edges count for the HUD
   const edgeCount = useMemo(() => {
     let count = 0;
     for (let i = 0; i < notes.length; i++) {
@@ -55,7 +41,6 @@ export default function GraphPage() {
     return count;
   }, [notes]);
 
-  // Find direct neighbors for the selected note
   const selectedNeighbors = useMemo(() => {
     if (!selectedNote) return [];
     return notes.filter((n) => {
@@ -76,99 +61,100 @@ export default function GraphPage() {
   };
 
   return (
-    <div className="h-[calc(100vh-4rem)] flex flex-col overflow-hidden bg-[var(--bg-primary)]">
-      {/* Top Controls Toolbar */}
-      <div className="px-6 py-3 border-b border-[var(--border)] bg-[var(--bg-secondary)]/50 backdrop-blur-md flex flex-wrap items-center justify-between gap-4 shrink-0 z-10">
-        {/* Left: Title & Live Metrics */}
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-[var(--accent-blue)]/10 text-[var(--accent-blue)] border border-[var(--accent-blue)]/20">
-            <Network className="w-4 h-4" />
-          </div>
-          <div>
-            <h1 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              Semantic Knowledge Graph
-              <span className="text-[10px] font-normal text-[var(--accent-emerald)] bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                Live Dynamic
-              </span>
-            </h1>
-            <p className="text-xs text-[var(--text-muted)]">
-              {notes.length} notes · {edgeCount} semantic links · {allTags.length} topic clusters
-            </p>
-          </div>
+    <div className="-mt-4 sm:-mt-8 h-[calc(100vh-4rem)] flex flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      {/* Hairline Top Toolbar */}
+      <header className="px-5 sm:px-8 py-3 border-b border-[var(--border)] bg-[var(--bg-primary)] flex flex-wrap items-center justify-between gap-4 shrink-0 z-10">
+        <div className="flex items-baseline gap-4 flex-wrap">
+          <h1 className="font-serif text-xl sm:text-2xl font-normal tracking-tight text-[var(--text-primary)]">
+            Constellation Graph
+          </h1>
+          <span className="font-mono text-xs text-[var(--text-muted)]">
+            {notes.length} notes · {edgeCount} links · {allTags.length} topics
+          </span>
         </div>
 
-        {/* Right: Search, Tag Filter, and AI Link Toggle */}
         <div className="flex items-center flex-wrap gap-2.5">
-          {/* Node Search Bar */}
+          {/* Node Filter Input */}
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
             <input
               type="text"
               placeholder="Filter nodes..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-7 py-1.5 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-blue)] w-44 sm:w-56"
+              className="h-9 pl-8 pr-7 bg-[var(--bg-secondary)]/55 border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] w-44 sm:w-52 transition-colors"
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                aria-label="Clear filter"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          {/* Tag Filter Selector */}
+          {/* Topic Filter Select */}
           {allTags.length > 0 && (
-            <div className="flex items-center gap-1">
-              <select
-                value={selectedTag || ""}
-                onChange={(e) => setSelectedTag(e.target.value || null)}
-                className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
-              >
-                <option value="">All Topics ({allTags.length})</option>
-                {allTags.map((t) => (
-                  <option key={t} value={t}>
-                    #{t}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              aria-label="Filter graph by topic"
+              value={selectedTag || ""}
+              onChange={(e) => setSelectedTag(e.target.value || null)}
+              className="h-9 px-3 bg-[var(--bg-secondary)]/55 border border-[var(--border)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-highlight)] cursor-pointer"
+            >
+              <option value="">All topics ({allTags.length})</option>
+              {allTags.map((t) => (
+                <option key={t} value={t}>
+                  #{t}
+                </option>
+              ))}
+            </select>
           )}
 
-          {/* AI Semantic Links Toggle */}
+          {/* AI Links Toggle */}
           <button
-            onClick={() => setShowAiLinks(!showAiLinks)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
+            type="button"
+            onClick={() => setShowAiLinks((v) => !v)}
+            aria-pressed={showAiLinks}
+            className={`h-9 px-3 border text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
               showAiLinks
-                ? "bg-[var(--accent-purple)]/15 border border-[var(--accent-purple)]/40 text-[var(--accent-purple)] shadow-sm"
-                : "bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border)]"
+                ? "border-[var(--text-primary)] bg-[var(--bg-secondary)] text-[var(--text-primary)]"
+                : "border-[var(--border)] bg-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]"
             }`}
-            title="Toggle AI Discovered Semantic Cross-Links"
+            title="Toggle AI conceptual cross-links"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <span
+              className={`w-1.5 h-1.5 ${
+                showAiLinks ? "bg-[var(--accent-lime)]" : "bg-[var(--border-hover)]"
+              }`}
+              aria-hidden="true"
+            />
             <span>AI Links</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Main Graph Canvas Area */}
+      {/* Main Constellation Canvas + Sharp Right Inspector Drawer */}
       <div className="flex-1 relative overflow-hidden">
         {notes.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-4">
-            <Network className="w-16 h-16 text-[var(--text-muted)] opacity-30" />
-            <h2 className="text-lg font-bold text-[var(--text-primary)]">
-              No Notes in Vault
+            <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
+              Vault is empty
             </h2>
-            <p className="text-xs text-[var(--text-muted)] max-w-sm">
-              Your knowledge graph creates associative networks between your notes. Load demo notes to explore.
+            <p className="text-sm text-[var(--text-secondary)] max-w-sm">
+              Your constellation links notes and clips automatically in browser memory. Restore the sample vault to explore.
             </p>
             <button
+              type="button"
               onClick={resetToSeeds}
-              className="px-4 py-2 rounded-lg bg-[image:var(--gradient-primary)] text-white text-xs font-semibold hover:opacity-90 transition-opacity"
+              className="h-10 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors cursor-pointer"
             >
-              Load Demo Knowledge Graph
+              Restore Sample Vault
             </button>
           </div>
         ) : (
@@ -176,94 +162,130 @@ export default function GraphPage() {
             notes={notes}
             selectedTag={selectedTag}
             searchQuery={searchQuery}
+            selectedNodeId={selectedNote?.id ?? null}
             onSelectNode={(note) => setSelectedNote(note)}
             showAiLinks={showAiLinks}
           />
         )}
 
-        {/* Selected Node Inspector Flyout (Slide-over Card) */}
+        {/* Sharp 0px Editorial Node Inspector Drawer */}
         {selectedNote && (
-          <div className="absolute top-4 right-4 w-84 sm:w-96 rounded-2xl bg-[var(--bg-card)]/95 border border-[var(--border)] shadow-2xl p-5 backdrop-blur-xl space-y-4 animate-in fade-in slide-in-from-right-4 duration-200 z-20">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--accent-blue)] bg-[var(--accent-blue)]/10 px-2 py-0.5 rounded-full border border-[var(--accent-blue)]/20">
-                  {selectedNote.isClip ? "📎 Web Clip Node" : "📝 Note Node"}
+          <aside
+            aria-label="Selected node details"
+            className="absolute top-0 right-0 bottom-0 w-full sm:w-96 border-l border-[var(--border)] bg-[var(--bg-primary)]/96 backdrop-blur-md flex flex-col z-20"
+          >
+            <div className="px-6 py-4 border-b border-[var(--border)] flex items-start justify-between gap-4">
+              <div className="space-y-1 min-w-0">
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                  {selectedNote.isClip ? "Web Clip" : "Manuscript Note"} ·{" "}
+                  {selectedNote.aiMode === "cloud" ? "Flash" : "Nano Local"}
                 </span>
-                <h3 className="text-sm font-bold text-[var(--text-primary)] mt-1.5 line-clamp-2">
+                <h2 className="font-serif text-xl font-normal leading-snug text-[var(--text-primary)]">
                   {selectedNote.title}
-                </h3>
+                </h2>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedNote(null)}
-                className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors"
+                aria-label="Close node inspector"
+                className="p-1.5 border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Summary */}
-            <div className="p-3 rounded-lg bg-[var(--bg-tertiary)]/70 border border-[var(--border)] text-xs text-[var(--text-secondary)] leading-relaxed">
-              {selectedNote.summary || selectedNote.plainText || (
-                <span className="italic text-[var(--text-muted)]">No summary recorded.</span>
-              )}
-            </div>
-
-            {/* Tags */}
-            <div className="space-y-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Cluster Tags
-              </span>
-              <div className="flex flex-wrap gap-1">
-                {(selectedNote.tags || []).map((t) => (
-                  <span
-                    key={t}
-                    className="px-2 py-0.5 rounded text-[11px] bg-[var(--bg-secondary)] border border-[var(--border)] text-[var(--text-primary)]"
-                  >
-                    #{t}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Connected Neighbors in Graph */}
-            <div className="space-y-1.5 pt-2 border-t border-[var(--border)]">
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                <span className="font-semibold uppercase tracking-wider">
-                  Connected Notes ({selectedNeighbors.length})
-                </span>
-              </div>
-
-              {selectedNeighbors.length > 0 ? (
-                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-                  {selectedNeighbors.map((neighbor) => (
-                    <button
-                      key={neighbor.id}
-                      onClick={() => setSelectedNote(neighbor)}
-                      className="w-full text-left p-2 rounded-lg bg-[var(--bg-tertiary)]/50 hover:bg-[var(--bg-tertiary)] border border-[var(--border)]/60 hover:border-[var(--accent-blue)] transition-colors group flex items-center justify-between"
-                    >
-                      <span className="text-xs text-[var(--text-primary)] line-clamp-1 group-hover:text-[var(--accent-blue)]">
-                        {neighbor.title}
-                      </span>
-                      <ArrowRight className="w-3 h-3 text-[var(--text-muted)] group-hover:text-[var(--accent-blue)] shrink-0 ml-1" />
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)] italic">
-                  No other notes in the vault currently share tags with this note.
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 pb-20">
+              {/* Summary */}
+              <div className="space-y-2">
+                <h3 className="text-sm font-medium text-[var(--text-primary)]">
+                  Summary
+                </h3>
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {selectedNote.summary ||
+                    selectedNote.plainText ||
+                    "No summary recorded yet."}
                 </p>
+              </div>
+
+              {/* Clickable Cluster Tags */}
+              {selectedNote.tags && selectedNote.tags.length > 0 && (
+                <div className="space-y-2.5 pt-4 border-t border-[var(--border)]">
+                  <h3 className="text-sm font-medium text-[var(--text-primary)]">
+                    Topics
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedNote.tags.map((t) => {
+                      const active = selectedTag === t;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setSelectedTag(active ? null : t)}
+                          className={`px-2.5 py-1 border text-xs font-mono transition-colors cursor-pointer ${
+                            active
+                              ? "border-[var(--text-primary)] bg-[var(--bg-secondary)] text-[var(--text-primary)]"
+                              : "border-[var(--border)] bg-transparent text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
+                          }`}
+                          title={active ? "Clear topic filter" : `Filter graph by #${t}`}
+                        >
+                          #{t}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
+
+              {/* Connected 1-Hop Neighbors */}
+              <div className="space-y-2.5 pt-4 border-t border-[var(--border)]">
+                <div className="flex items-baseline justify-between">
+                  <h3 className="text-sm font-medium text-[var(--text-primary)]">
+                    Connected Notes
+                  </h3>
+                  <span className="font-mono text-xs text-[var(--text-muted)]">
+                    {selectedNeighbors.length}
+                  </span>
+                </div>
+
+                {selectedNeighbors.length > 0 ? (
+                  <div className="border-t border-b border-[var(--border)] divide-y divide-[var(--border)]/60">
+                    {selectedNeighbors.map((neighbor) => (
+                      <button
+                        key={neighbor.id}
+                        type="button"
+                        onClick={() => setSelectedNote(neighbor)}
+                        className="w-full text-left py-2.5 px-1 hover:bg-[var(--bg-secondary)]/60 transition-colors flex items-center justify-between gap-2 cursor-pointer group"
+                      >
+                        <span className="font-serif text-sm text-[var(--text-primary)] line-clamp-1 group-hover:underline underline-offset-4">
+                          {neighbor.title}
+                        </span>
+                        <ArrowRight
+                          className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] shrink-0"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    No other vault notes share tags or explicit links with this node yet.
+                  </p>
+                )}
+              </div>
             </div>
 
-            {/* Action: Open in Tiptap Editor */}
-            <button
-              onClick={() => handleOpenInEditor(selectedNote.id)}
-              className="w-full py-2.5 px-4 rounded-xl bg-[image:var(--gradient-primary)] text-white text-xs font-semibold hover:opacity-95 transition-opacity flex items-center justify-center gap-1.5 shadow-md"
-            >
-              <span>Open in Notes Editor</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
-          </div>
+            {/* Footer CTA */}
+            <div className="p-4 border-t border-[var(--border)] bg-[var(--bg-primary)]">
+              <button
+                type="button"
+                onClick={() => handleOpenInEditor(selectedNote.id)}
+                className="w-full h-10 px-4 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Open in Notes</span>
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </aside>
         )}
       </div>
     </div>

@@ -1,28 +1,22 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
-  Sparkles,
   RotateCw,
-  CheckCircle2,
-  AlertCircle,
-  HelpCircle,
   Plus,
   Trash2,
   ChevronLeft,
   ChevronRight,
   X,
   RefreshCw,
-  BookOpen,
-  Award,
-  Layers,
-  Filter,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useFlashcardStore, FlashcardItem } from "@/stores/flashcards-store";
+import { useFlashcardStore } from "@/stores/flashcards-store";
 import { useNotesStore } from "@/stores/notes-store";
 
 export default function FlashcardsPage() {
+  const reducedMotion = useReducedMotion();
   const {
     cards,
     selectedTopic,
@@ -38,11 +32,10 @@ export default function FlashcardsPage() {
 
   const { notes } = useNotesStore();
 
-  // Review state
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
 
-  // Modals state
+  // Modals
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedNoteForAi, setSelectedNoteForAi] = useState<string>("");
@@ -52,56 +45,112 @@ export default function FlashcardsPage() {
   const [manualQuestion, setManualQuestion] = useState("");
   const [manualAnswer, setManualAnswer] = useState("");
   const [manualTopic, setManualTopic] = useState("");
-  const [manualDifficulty, setManualDifficulty] = useState<"easy" | "medium" | "hard">("medium");
+  const [manualDifficulty, setManualDifficulty] = useState<
+    "easy" | "medium" | "hard"
+  >("medium");
 
-  // Filtered Cards
   const filteredCards = useMemo(() => {
     return cards.filter((c) => {
       const matchTopic = selectedTopic === null || c.topic === selectedTopic;
-      const matchBox = selectedBoxFilter === null || c.box === selectedBoxFilter;
+      const matchBox =
+        selectedBoxFilter === null || c.box === selectedBoxFilter;
       return matchTopic && matchBox;
     });
   }, [cards, selectedTopic, selectedBoxFilter]);
 
-  // Unique topics
   const allTopics = useMemo(() => {
     const set = new Set<string>();
     for (const c of cards) {
       if (c.topic) set.add(c.topic);
     }
-    return Array.from(set);
+    return Array.from(set).sort();
   }, [cards]);
 
-  // Active card
-  const activeCard = filteredCards[currentIndex] || filteredCards[0] || null;
+  // Safe clamped index so filtering never shows "Card 5 of 2"
+  const safeIndex =
+    filteredCards.length > 0
+      ? Math.min(currentIndex, filteredCards.length - 1)
+      : 0;
+  const activeCard = filteredCards[safeIndex] || null;
 
-  // Leitner Box Counts & Mastery Rate
   const box1Count = cards.filter((c) => c.box === 1).length;
   const box2Count = cards.filter((c) => c.box === 2).length;
   const box3Count = cards.filter((c) => c.box === 3).length;
   const totalCards = cards.length;
-  const masteryRate = totalCards > 0 ? Math.round((box3Count / totalCards) * 100) : 0;
+  const masteryRate =
+    totalCards > 0 ? Math.round((box3Count / totalCards) * 100) : 0;
 
-  // Handle Review action
-  const handleReview = useCallback((rating: "again" | "good" | "easy") => {
-    if (!activeCard) return;
-    recordReview(activeCard.id, rating);
-
-    if (rating === "again") toast.info("Card placed in Box 1 (Daily Review)");
-    if (rating === "good") toast.success("Card graduated to Box 2 (3-Day Review)");
-    if (rating === "easy") toast.success("Card mastered in Box 3 (Weekly Review)!");
-
+  const handleSelectTopic = (topic: string | null) => {
+    setSelectedTopic(topic);
+    setCurrentIndex(0);
     setIsFlipped(false);
-    setCurrentIndex((prev) => (prev + 1) % (filteredCards.length || 1));
-  }, [activeCard, filteredCards.length, recordReview]);
+  };
 
-  // Keyboard navigation
+  const handleSelectBox = (box: 1 | 2 | 3) => {
+    setSelectedBoxFilter(selectedBoxFilter === box ? null : box);
+    setCurrentIndex(0);
+    setIsFlipped(false);
+  };
+
+  const goPrev = useCallback(() => {
+    if (filteredCards.length === 0) return;
+    setIsFlipped(false);
+    setCurrentIndex((prev) => {
+      const clamped = Math.min(prev, filteredCards.length - 1);
+      return clamped > 0 ? clamped - 1 : filteredCards.length - 1;
+    });
+  }, [filteredCards.length]);
+
+  const goNext = useCallback(() => {
+    if (filteredCards.length === 0) return;
+    setIsFlipped(false);
+    setCurrentIndex((prev) => {
+      const clamped = Math.min(prev, filteredCards.length - 1);
+      return (clamped + 1) % filteredCards.length;
+    });
+  }, [filteredCards.length]);
+
+  const handleReview = useCallback(
+    (rating: "again" | "good" | "easy") => {
+      if (!activeCard) return;
+      recordReview(activeCard.id, rating);
+
+      if (rating === "again") toast.info("Scheduled in Box 1 · 1-day review");
+      if (rating === "good") toast.success("Moved to Box 2 · 3-day review");
+      if (rating === "easy") toast.success("Mastered in Box 3 · 7-day review");
+
+      setIsFlipped(false);
+      if (filteredCards.length > 0) {
+        setCurrentIndex((safeIndex + 1) % filteredCards.length);
+      }
+    },
+    [activeCard, filteredCards.length, recordReview, safeIndex]
+  );
+
+  // Keyboard shortcuts: Space (flip), ArrowLeft/Right (navigate), 1/2/3 (rate when flipped)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isGenerateModalOpen || isAddModalOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
       if (e.code === "Space") {
         e.preventDefault();
         setIsFlipped((f) => !f);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goNext();
       } else if (isFlipped) {
         if (e.key === "1") handleReview("again");
         if (e.key === "2") handleReview("good");
@@ -111,13 +160,19 @@ export default function FlashcardsPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isFlipped, isGenerateModalOpen, isAddModalOpen, handleReview]);
+  }, [
+    isFlipped,
+    isGenerateModalOpen,
+    isAddModalOpen,
+    handleReview,
+    goPrev,
+    goNext,
+  ]);
 
-  // AI Flashcard Generation Handler
   const handleGenerateAiCards = async () => {
     const targetNote = notes.find((n) => n.id === selectedNoteForAi);
     if (!targetNote) {
-      toast.error("Please select a note from your vault");
+      toast.error("Choose a note from your vault first.");
       return;
     }
 
@@ -139,22 +194,25 @@ export default function FlashcardsPage() {
       const generated = data.cards || [];
 
       if (generated.length === 0) {
-        toast.warning("No high-yield questions could be generated from this note.");
+        toast.warning("No recall questions could be extracted from this note.");
         return;
       }
 
-      addGeneratedCards(targetNote.id, targetNote.tags?.[0] || targetNote.title, generated);
-      toast.success(`Generated ${generated.length} study flashcards with AI!`);
+      addGeneratedCards(
+        targetNote.id,
+        targetNote.tags?.[0] || targetNote.title,
+        generated
+      );
+      toast.success(`Added ${generated.length} study cards to your deck`);
       setIsGenerateModalOpen(false);
       setSelectedNoteForAi("");
     } catch {
-      toast.error("Error generating flashcards. Fallback used.");
+      toast.error("Could not generate flashcards.");
     } finally {
       setIsGeneratingAi(false);
     }
   };
 
-  // Manual Add Card Handler
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!manualQuestion.trim() || !manualAnswer.trim()) return;
@@ -167,415 +225,537 @@ export default function FlashcardsPage() {
       difficulty: manualDifficulty,
     });
 
-    toast.success("Added new study card");
+    toast.success("Card added to deck");
     setManualQuestion("");
     setManualAnswer("");
     setManualTopic("");
     setIsAddModalOpen(false);
   };
 
-  const difficultyColors = {
-    easy: "text-[var(--accent-emerald)] bg-emerald-500/10 border-emerald-500/20",
-    medium: "text-[var(--accent-amber)] bg-amber-500/10 border-amber-500/20",
-    hard: "text-[var(--accent-rose)] bg-rose-500/10 border-rose-500/20",
+  const jumpToCard = (cardId: string) => {
+    const idxInFiltered = filteredCards.findIndex((c) => c.id === cardId);
+    if (idxInFiltered >= 0) {
+      setCurrentIndex(idxInFiltered);
+      setIsFlipped(false);
+      window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      return;
+    }
+    setSelectedTopic(null);
+    setSelectedBoxFilter(null);
+    const fullIdx = cards.findIndex((c) => c.id === cardId);
+    setCurrentIndex(fullIdx >= 0 ? fullIdx : 0);
+    setIsFlipped(false);
+    window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
   };
 
+  const leitnerBoxes: {
+    box: 1 | 2 | 3;
+    label: string;
+    cadence: string;
+    count: number;
+  }[] = [
+    { box: 1, label: "Box 01", cadence: "1-day review", count: box1Count },
+    { box: 2, label: "Box 02", cadence: "3-day review", count: box2Count },
+    { box: 3, label: "Box 03", cadence: "7-day mastered", count: box3Count },
+  ];
+
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2.5">
-            <span>🃏 Spaced Repetition Flashcards</span>
+    <div className="w-full max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 py-8 sm:py-12 pb-24 text-[var(--text-primary)] space-y-10">
+      {/* Header Band */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-[var(--border)]">
+        <div className="space-y-2 max-w-2xl">
+          <h1 className="font-serif text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08] text-[var(--text-primary)]">
+            The Leitner Recall Deck
           </h1>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
-            Leitner 3-Tier Retention System · Active Recall driven by on-device note synthesis.
+          <p className="text-base text-[var(--text-secondary)] leading-relaxed">
+            Active-recall study cards scheduled across 1-day, 3-day, and 7-day mastery intervals from your local vault.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
           <button
+            type="button"
             onClick={() => setIsGenerateModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-[image:var(--gradient-primary)] text-white text-xs font-semibold hover:opacity-95 transition-opacity flex items-center gap-1.5 shadow-md"
+            className="h-10 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Generate with AI</span>
+            Generate from Note
           </button>
 
           <button
+            type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] text-xs text-[var(--text-primary)] hover:border-[var(--accent-blue)] transition-colors flex items-center gap-1.5"
+            className="h-10 px-4 border border-[var(--border)] hover:border-[var(--text-primary)] text-sm font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Add Card</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Leitner Box Status & Mastery HUD */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {/* Box 1 */}
-        <div
-          onClick={() => setSelectedBoxFilter(selectedBoxFilter === 1 ? null : 1)}
-          className={`p-4 rounded-xl border transition-all cursor-pointer ${
-            selectedBoxFilter === 1
-              ? "bg-[var(--accent-rose)]/10 border-[var(--accent-rose)]"
-              : "bg-[var(--bg-card)] border-[var(--border)] hover:border-[var(--border-hover)]"
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-[var(--text-muted)]">Box 1 (Daily)</span>
-            <span className="w-2 h-2 rounded-full bg-rose-400" />
-          </div>
-          <div className="text-2xl font-bold text-[var(--accent-rose)]">{box1Count}</div>
-          <p className="text-[10px] text-[var(--text-muted)] mt-1">Needs immediate review</p>
-        </div>
+      {/* 4-Column Hairline Leitner Summary Strip */}
+      <section
+        aria-label="Leitner box distribution"
+        className="grid grid-cols-2 lg:grid-cols-4 border-b border-[var(--border)] -mt-10"
+      >
+        {leitnerBoxes.map((b, idx) => {
+          const isSelected = selectedBoxFilter === b.box;
+          return (
+            <button
+              key={b.box}
+              type="button"
+              onClick={() => handleSelectBox(b.box)}
+              aria-pressed={isSelected}
+              className={`relative text-left p-6 transition-colors cursor-pointer ${
+                idx < 3 ? "border-r border-[var(--border)]" : ""
+              } ${idx < 2 ? "border-b lg:border-b-0 border-[var(--border)]" : ""} ${
+                isSelected
+                  ? "bg-[var(--bg-secondary)]"
+                  : "hover:bg-[var(--bg-secondary)]/55"
+              }`}
+            >
+              {isSelected && (
+                <span
+                  className="absolute inset-x-0 top-0 h-[2px] bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]"
+                  aria-hidden="true"
+                />
+              )}
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-mono text-xs text-[var(--text-muted)]">
+                  {b.label}
+                </span>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  {b.cadence}
+                </span>
+              </div>
+              <div className="font-serif text-4xl font-normal text-[var(--text-primary)] mt-3">
+                {b.count}
+              </div>
+            </button>
+          );
+        })}
 
-        {/* Box 2 */}
-        <div
-          onClick={() => setSelectedBoxFilter(selectedBoxFilter === 2 ? null : 2)}
-          className={`p-4 rounded-xl border transition-all cursor-pointer ${
-            selectedBoxFilter === 2
-              ? "bg-[var(--accent-amber)]/10 border-[var(--accent-amber)]"
-              : "bg-[var(--bg-card)] border-[var(--border)] hover:border-[var(--border-hover)]"
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-[var(--text-muted)]">Box 2 (3-Day)</span>
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
+        {/* Column 4: Mastery Ratio */}
+        <div className="p-6 flex flex-col justify-between gap-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="font-mono text-xs text-[var(--text-muted)]">
+              Mastery
+            </span>
+            <span className="font-mono text-xs text-[var(--text-secondary)]">
+              {box3Count}/{totalCards}
+            </span>
           </div>
-          <div className="text-2xl font-bold text-[var(--accent-amber)]">{box2Count}</div>
-          <p className="text-[10px] text-[var(--text-muted)] mt-1">Intermediate recall</p>
-        </div>
-
-        {/* Box 3 */}
-        <div
-          onClick={() => setSelectedBoxFilter(selectedBoxFilter === 3 ? null : 3)}
-          className={`p-4 rounded-xl border transition-all cursor-pointer ${
-            selectedBoxFilter === 3
-              ? "bg-[var(--accent-emerald)]/10 border-[var(--accent-emerald)]"
-              : "bg-[var(--bg-card)] border-[var(--border)] hover:border-[var(--border-hover)]"
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-[var(--text-muted)]">Box 3 (Mastered)</span>
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          <div className="font-serif text-4xl font-normal text-[var(--text-primary)]">
+            {masteryRate}%
           </div>
-          <div className="text-2xl font-bold text-[var(--accent-emerald)]">{box3Count}</div>
-          <p className="text-[10px] text-[var(--text-muted)] mt-1">Long-term memory</p>
-        </div>
-
-        {/* Mastery Rate */}
-        <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-[var(--text-muted)]">Mastery Rate</span>
-            <Award className="w-3.5 h-3.5 text-[var(--accent-emerald)]" />
-          </div>
-          <div className="text-2xl font-bold text-[var(--accent-emerald)]">{masteryRate}%</div>
-          {/* Progress bar */}
-          <div className="w-full bg-[var(--bg-tertiary)] h-1.5 rounded-full overflow-hidden mt-2">
-            <div
-              className="bg-emerald-400 h-full rounded-full transition-all duration-500"
+          <div className="w-full h-1.5 bg-[var(--bg-tertiary)] overflow-hidden">
+            <motion.div
+              className="h-full bg-[var(--text-primary)] dark:bg-[var(--accent-lime)] origin-left"
+              initial={reducedMotion ? { scaleX: 1 } : { scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
               style={{ width: `${masteryRate}%` }}
             />
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Filter Toolbar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs text-[var(--text-muted)] mr-1 flex items-center gap-1">
-            <Filter className="w-3 h-3" /> Topic:
-          </span>
+      {/* Topic Filter Underline Rail */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)]">
+        <div
+          className="flex items-center gap-6 overflow-x-auto"
+          role="tablist"
+          aria-label="Filter cards by topic"
+        >
           <button
-            onClick={() => setSelectedTopic(null)}
-            className={`px-2.5 py-1 rounded-lg text-xs transition-colors ${
+            type="button"
+            role="tab"
+            aria-selected={selectedTopic === null}
+            onClick={() => handleSelectTopic(null)}
+            className={`relative pb-3 text-sm whitespace-nowrap cursor-pointer transition-colors ${
               selectedTopic === null
-                ? "bg-[var(--action-blue)] text-white font-medium"
-                : "bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                ? "text-[var(--text-primary)] font-medium"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             }`}
           >
-            All Topics ({cards.length})
+            <span>All ({cards.length})</span>
+            {selectedTopic === null && (
+              <motion.span
+                layoutId="wf-deck-topic-line"
+                className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]"
+                transition={{ type: "spring", stiffness: 420, damping: 36 }}
+              />
+            )}
           </button>
-          {allTopics.map((topic) => (
-            <button
-              key={topic}
-              onClick={() => setSelectedTopic(topic)}
-              className={`px-2.5 py-1 rounded-lg text-xs transition-colors ${
-                selectedTopic === topic
-                  ? "bg-[var(--action-blue)] text-white font-medium"
-                  : "bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {topic}
-            </button>
-          ))}
+
+          {allTopics.map((topic) => {
+            const active = selectedTopic === topic;
+            return (
+              <button
+                key={topic}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSelectTopic(topic)}
+                className={`relative pb-3 text-sm whitespace-nowrap cursor-pointer transition-colors ${
+                  active
+                    ? "text-[var(--text-primary)] font-medium"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <span>{topic}</span>
+                {active && (
+                  <motion.span
+                    layoutId="wf-deck-topic-line"
+                    className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]"
+                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {selectedBoxFilter && (
           <button
-            onClick={() => setSelectedBoxFilter(null)}
-            className="text-xs text-[var(--accent-blue)] hover:underline flex items-center gap-1"
+            type="button"
+            onClick={() => {
+              setSelectedBoxFilter(null);
+              setCurrentIndex(0);
+              setIsFlipped(false);
+            }}
+            className="pb-3 text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <span>Showing Box {selectedBoxFilter}</span>
-            <X className="w-3 h-3" />
+            <span>Box 0{selectedBoxFilter} filter</span>
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
 
-      {/* Main 3D Flip Card Studio */}
-      {activeCard ? (
-        <div className="flex flex-col items-center justify-center space-y-6">
-          {/* Card Counter & Navigation */}
-          <div className="flex items-center justify-between w-full max-w-xl text-xs text-[var(--text-muted)] px-2">
-            <button
-              onClick={() => {
-                setIsFlipped(false);
-                setCurrentIndex((prev) => (prev > 0 ? prev - 1 : filteredCards.length - 1));
-              }}
-              className="p-1 rounded hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] transition-colors flex items-center gap-1"
-            >
-              <ChevronLeft className="w-4 h-4" /> Prev
-            </button>
+      {/* Main 3D Archival Index Card Study Desk */}
+      <section aria-label="Active study card" className="py-2">
+        {activeCard ? (
+          <div className="max-w-2xl mx-auto space-y-6">
+            {/* Stepper Header */}
+            <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+              <button
+                type="button"
+                onClick={goPrev}
+                className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer py-1"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                <span>Previous</span>
+              </button>
 
-            <span className="font-mono">
-              Card {currentIndex + 1} of {filteredCards.length}
-            </span>
+              <span className="font-mono">
+                {String(safeIndex + 1).padStart(2, "0")} /{" "}
+                {String(filteredCards.length).padStart(2, "0")} · Box 0
+                {activeCard.box}
+              </span>
 
-            <button
-              onClick={() => {
-                setIsFlipped(false);
-                setCurrentIndex((prev) => (prev + 1) % filteredCards.length);
-              }}
-              className="p-1 rounded hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] transition-colors flex items-center gap-1"
-            >
-              Next <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={goNext}
+                className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer py-1"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
 
-          {/* 3D Flip Card Container */}
-          <div className="w-full max-w-xl min-h-[340px] perspective-1000 cursor-pointer" onClick={() => setIsFlipped(!isFlipped)}>
+            {/* 3D Flip Index Card (Sharp 0px Archival Stock) */}
             <div
-              className={`relative w-full h-full min-h-[340px] rounded-3xl transition-transform duration-500 transform-style-3d ${
-                isFlipped ? "rotate-y-180" : ""
-              }`}
+              className="w-full min-h-[340px] perspective-1000 cursor-pointer"
+              onClick={() => setIsFlipped((f) => !f)}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isFlipped}
+              aria-label={
+                isFlipped
+                  ? "Flashcard answer visible. Click to show question."
+                  : "Flashcard question visible. Click to reveal answer."
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  setIsFlipped((f) => !f);
+                }
+              }}
             >
-              {/* FRONT OF CARD */}
-              <div className="absolute inset-0 w-full h-full backface-hidden p-8 rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] shadow-2xl flex flex-col justify-between hover:border-[var(--accent-blue)]/50 transition-colors">
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--bg-tertiary)] text-[var(--accent-blue)] border border-[var(--border)]">
-                    {activeCard.topic}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono uppercase border ${difficultyColors[activeCard.difficulty]}`}>
-                      {activeCard.difficulty}
+              <div
+                className={`relative w-full min-h-[340px] transition-transform duration-500 transform-style-3d ${
+                  isFlipped ? "rotate-y-180" : ""
+                }`}
+              >
+                {/* Front Face */}
+                <div className="absolute inset-0 w-full h-full backface-hidden p-8 sm:p-10 bg-[var(--bg-secondary)]/55 border border-[var(--border)] hover:border-[var(--border-hover)] transition-colors flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-xs font-mono text-[var(--text-muted)] pb-4 border-b border-[var(--border)]">
+                    <span>{activeCard.topic}</span>
+                    <span>{activeCard.difficulty}</span>
+                  </div>
+
+                  <div className="my-auto py-8">
+                    <p className="font-serif text-2xl sm:text-[1.75rem] font-normal leading-snug text-[var(--text-primary)]">
+                      {activeCard.question}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)] pt-4 border-t border-[var(--border)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Click card or press Space to flip</span>
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-purple-500/10 text-[var(--accent-purple)] border border-purple-500/20">
-                      Box {activeCard.box}
+                    <span className="font-mono">
+                      {activeCard.reviewsCount}{" "}
+                      {activeCard.reviewsCount === 1 ? "review" : "reviews"}
                     </span>
                   </div>
                 </div>
 
-                <div className="my-auto text-center py-6">
-                  <p className="text-lg sm:text-xl font-medium text-[var(--text-primary)] leading-relaxed">
-                    {activeCard.question}
-                  </p>
-                </div>
+                {/* Back Face */}
+                <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 p-8 sm:p-10 bg-[var(--bg-primary)] border border-[var(--text-primary)] dark:border-[var(--accent-lime)] flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-xs font-mono text-[var(--text-muted)] pb-4 border-b border-[var(--border)]">
+                    <span className="text-[var(--text-primary)]">Answer</span>
+                    <span>{activeCard.topic}</span>
+                  </div>
 
-                <div className="flex items-center justify-between text-xs text-[var(--text-muted)] pt-4 border-t border-[var(--border)]/40">
-                  <span className="flex items-center gap-1">
-                    <RotateCw className="w-3.5 h-3.5" /> Tap card or press Space to reveal answer
-                  </span>
-                  <span className="font-mono text-[11px]">{activeCard.reviewsCount} reviews</span>
-                </div>
-              </div>
+                  <div className="my-auto py-8">
+                    <p className="text-base sm:text-lg text-[var(--text-primary)] leading-relaxed">
+                      {activeCard.answer}
+                    </p>
+                  </div>
 
-              {/* BACK OF CARD (REVEALED ANSWER) */}
-              <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 p-8 rounded-3xl bg-[var(--bg-card)] border border-[var(--accent-purple)]/40 shadow-2xl flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-purple)] flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Answer Explanation
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-purple-500/10 text-[var(--accent-purple)] border border-purple-500/20">
-                    Box {activeCard.box}
-                  </span>
-                </div>
-
-                <div className="my-auto text-center py-6">
-                  <p className="text-base sm:text-lg text-[var(--text-secondary)] leading-relaxed font-normal">
-                    {activeCard.answer}
-                  </p>
-                </div>
-
-                <div className="text-xs text-[var(--text-muted)] text-center pt-2">
-                  Rate recall to schedule spaced interval:
+                  <div className="text-xs text-[var(--text-muted)] pt-4 border-t border-[var(--border)] flex items-center justify-between">
+                    <span>Rate recall below (keys 1 · 2 · 3)</span>
+                    <span className="font-mono">Box 0{activeCard.box}</span>
+                  </div>
                 </div>
               </div>
             </div>
+
+            {/* Rating Strip (Active when flipped) */}
+            <div className="min-h-[68px] flex items-center justify-center">
+              {isFlipped ? (
+                <div className="grid grid-cols-3 w-full border border-[var(--border)] divide-x divide-[var(--border)]">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleReview("again");
+                    }}
+                    className="py-3.5 px-4 text-left hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer group"
+                  >
+                    <div className="flex items-baseline justify-between text-sm font-medium text-[var(--text-primary)]">
+                      <span>Again</span>
+                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                        1
+                      </span>
+                    </div>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      1-day interval
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleReview("good");
+                    }}
+                    className="py-3.5 px-4 text-left hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-baseline justify-between text-sm font-medium text-[var(--text-primary)]">
+                      <span>Good</span>
+                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                        2
+                      </span>
+                    </div>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      3-day interval
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleReview("easy");
+                    }}
+                    className="py-3.5 px-4 text-left bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-baseline justify-between text-sm font-medium">
+                      <span>Easy</span>
+                      <span className="font-mono text-[11px] opacity-75">3</span>
+                    </div>
+                    <span className="text-xs opacity-80">7-day mastery</span>
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs font-mono text-[var(--text-muted)]">
+                  Space to reveal · ← → to browse deck
+                </p>
+              )}
+            </div>
           </div>
-
-          {/* Leitner Rating Buttons (Active when flipped) */}
-          {isFlipped ? (
-            <div className="grid grid-cols-3 gap-3 w-full max-w-xl animate-in fade-in duration-200">
+        ) : (
+          <div className="py-14 px-6 border border-[var(--border)] text-center space-y-4">
+            <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
+              No cards match this filter
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto">
+              Clear your active filter, generate new cards from a vault note, or restore the sample study deck.
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-1">
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleReview("again");
+                type="button"
+                onClick={() => {
+                  setSelectedTopic(null);
+                  setSelectedBoxFilter(null);
+                  setCurrentIndex(0);
                 }}
-                className="py-3 px-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-[var(--accent-rose)] hover:bg-rose-500/25 transition-all text-xs font-semibold flex flex-col items-center gap-1"
+                className="h-9 px-4 border border-[var(--border)] hover:border-[var(--text-primary)] text-sm text-[var(--text-primary)] cursor-pointer transition-colors"
               >
-                <span>🔴 Again (1)</span>
-                <span className="text-[10px] font-normal opacity-70">Review Tomorrow</span>
+                Clear Filters
               </button>
-
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleReview("good");
-                }}
-                className="py-3 px-4 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[var(--accent-amber)] hover:bg-amber-500/25 transition-all text-xs font-semibold flex flex-col items-center gap-1"
+                type="button"
+                onClick={resetDeckToSeeds}
+                className="h-9 px-4 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium cursor-pointer transition-colors"
               >
-                <span>🟡 Good (2)</span>
-                <span className="text-[10px] font-normal opacity-70">Review in 3 Days</span>
-              </button>
-
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleReview("easy");
-                }}
-                className="py-3 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-[var(--accent-emerald)] hover:bg-emerald-500/25 transition-all text-xs font-semibold flex flex-col items-center gap-1"
-              >
-                <span>🟢 Easy (3)</span>
-                <span className="text-[10px] font-normal opacity-70">Mastered (7 Days)</span>
+                Reset Sample Deck
               </button>
             </div>
-          ) : (
-            <div className="text-xs text-[var(--text-muted)] text-center h-12 flex items-center justify-center">
-              <span>Press <kbd className="px-2 py-0.5 rounded bg-[var(--bg-tertiary)] border border-[var(--border)] font-mono text-[10px]">Space</kbd> or click the card to reveal the answer</span>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="p-12 text-center rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] space-y-4">
-          <BookOpen className="w-12 h-12 text-[var(--text-muted)] opacity-30 mx-auto" />
-          <h3 className="text-base font-semibold text-[var(--text-primary)]">
-            No Flashcards in this Filter
-          </h3>
-          <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-            You don't have cards matching the current filter. Generate cards from your notes or reset the demo deck.
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <button
-              onClick={() => {
-                setSelectedTopic(null);
-                setSelectedBoxFilter(null);
-              }}
-              className="px-4 py-2 rounded-lg bg-[var(--bg-tertiary)] text-xs text-[var(--text-primary)] hover:border-[var(--accent-blue)] border border-[var(--border)]"
-            >
-              Clear Filters
-            </button>
-            <button
-              onClick={resetDeckToSeeds}
-              className="px-4 py-2 rounded-lg bg-[var(--action-blue)] text-xs text-white hover:opacity-90"
-            >
-              Reset Demo Deck
-            </button>
           </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      {/* Flashcard Vault Gallery Table */}
-      <div className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
-            <Layers className="w-4 h-4" /> Card Vault ({cards.length})
+      {/* Deck Index Ledger */}
+      <section aria-label="Full flashcard deck index" className="pt-6 space-y-4">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
+            Deck Index ({cards.length})
           </h2>
           <button
+            type="button"
             onClick={resetDeckToSeeds}
-            className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-1"
+            className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 underline underline-offset-4 cursor-pointer"
           >
-            <RotateCw className="w-3 h-3" /> Reset Seeds
+            <RotateCw className="w-3 h-3" aria-hidden="true" />
+            <span>Reset sample cards</span>
           </button>
         </div>
 
-        <div className="divide-y divide-[var(--border)]/40 max-h-72 overflow-y-auto pr-1">
-          {cards.map((c) => (
-            <div key={c.id} className="py-3 flex items-start justify-between gap-4 group">
-              <div className="space-y-1 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    {c.question}
+        <div className="border-t border-b border-[var(--border)] divide-y divide-[var(--border)]/70">
+          {cards.map((c, idx) => {
+            const isCurrent = activeCard?.id === c.id;
+            return (
+              <div
+                key={c.id}
+                onClick={() => jumpToCard(c.id)}
+                className={`py-3.5 px-2 -mx-2 flex items-start justify-between gap-4 cursor-pointer transition-colors group border-l-2 ${
+                  isCurrent
+                    ? "border-l-[var(--text-primary)] dark:border-l-[var(--accent-lime)] bg-[var(--bg-secondary)]/55"
+                    : "border-l-transparent hover:bg-[var(--bg-secondary)]/40"
+                }`}
+              >
+                <div className="flex items-baseline gap-3 min-w-0 flex-1">
+                  <span className="font-mono text-xs text-[var(--text-muted)] shrink-0">
+                    {String(idx + 1).padStart(2, "0")}
                   </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[var(--bg-tertiary)] text-[var(--text-muted)]">
-                    Box {c.box}
-                  </span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="font-serif text-base text-[var(--text-primary)] line-clamp-1">
+                      {c.question}
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
+                      {c.answer}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-xs text-[var(--text-muted)] line-clamp-1">{c.answer}</p>
-              </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${difficultyColors[c.difficulty]}`}>
-                  {c.difficulty}
-                </span>
-                <button
-                  onClick={() => deleteCard(c.id)}
-                  className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-[var(--accent-rose)] transition-opacity"
-                  title="Delete card"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-3 shrink-0 pt-0.5">
+                  <span className="hidden sm:inline font-mono text-[11px] text-[var(--text-muted)]">
+                    {c.topic}
+                  </span>
+                  <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                    Box 0{c.box}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteCard(c.id);
+                    }}
+                    aria-label="Delete card"
+                    className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-[var(--accent-rose)] transition-opacity cursor-pointer"
+                    title="Delete card"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
-      </div>
+      </section>
 
-      {/* MODAL 1: AI Flashcard Generator Modal */}
+      {/* MODAL 1: Generate Flashcards from Note */}
       {isGenerateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay)] backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[var(--accent-purple)]" />
-                <span>Generate Study Cards with AI</span>
-              </h3>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Generate Flashcards from Note"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay)] backdrop-blur-sm"
+          onClick={() => setIsGenerateModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-[var(--bg-primary)] border border-[var(--border)] shadow-[var(--preview-shadow)] p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[var(--border)]">
+              <div>
+                <h3 className="font-serif text-xl font-normal text-[var(--text-primary)]">
+                  Generate from Note
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-1">
+                  Select a vault note to synthesize active-recall cards via sanitized Firebase AI Logic.
+                </p>
+              </div>
               <button
+                type="button"
                 onClick={() => setIsGenerateModalOpen(false)}
-                className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                aria-label="Close modal"
+                className="p-1 border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              Select a note from your BrainDrop vault. AI will synthesize the content and automatically generate high-yield spaced repetition cards.
-            </p>
-
-            <div className="space-y-3">
-              <label className="text-xs font-medium text-[var(--text-secondary)]">
-                Select Source Note:
+            <div className="space-y-2">
+              <label
+                htmlFor="wf-flashcard-note-select"
+                className="block text-xs text-[var(--text-secondary)]"
+              >
+                Source note ({notes.length} available)
               </label>
               <select
+                id="wf-flashcard-note-select"
                 value={selectedNoteForAi}
                 onChange={(e) => setSelectedNoteForAi(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
+                className="w-full h-10 px-3 bg-[var(--bg-secondary)] border border-[var(--border)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-highlight)]"
               >
-                <option value="">-- Choose a note from vault ({notes.length} available) --</option>
+                <option value="">Choose a note...</option>
                 {notes.map((n) => (
                   <option key={n.id} value={n.id}>
-                    {n.title} ({n.tags?.join(", ") || "no tags"})
+                    {n.title}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3">
+            <div className="flex justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setIsGenerateModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-[var(--bg-tertiary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="h-9 px-4 border border-[var(--border)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -583,61 +763,67 @@ export default function FlashcardsPage() {
                 type="button"
                 onClick={handleGenerateAiCards}
                 disabled={isGeneratingAi || !selectedNoteForAi}
-                className="px-5 py-2 rounded-xl bg-[image:var(--gradient-primary)] text-white text-xs font-semibold hover:opacity-95 disabled:opacity-40 flex items-center gap-2"
+                className="h-9 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-40"
               >
-                {isGeneratingAi ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Synthesizing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Generate Flashcards</span>
-                  </>
+                {isGeneratingAi && (
+                  <RefreshCw
+                    className="w-3.5 h-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
                 )}
+                <span>
+                  {isGeneratingAi ? "Generating..." : "Generate Cards"}
+                </span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* MODAL 2: Manual Card Add Modal */}
+      {/* MODAL 2: Add Custom Card */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay)] backdrop-blur-sm animate-in fade-in duration-200">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add Custom Flashcard"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay)] backdrop-blur-sm"
+          onClick={() => setIsAddModalOpen(false)}
+        >
           <form
             onSubmit={handleManualAdd}
-            className="w-full max-w-md p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-[var(--bg-primary)] border border-[var(--border)] shadow-[var(--preview-shadow)] p-6 space-y-5"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--text-primary)]">
-                Add Custom Flashcard
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[var(--border)]">
+              <h3 className="font-serif text-xl font-normal text-[var(--text-primary)]">
+                New Flashcard
               </h3>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                aria-label="Close modal"
+                className="p-1 border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <input
                 type="text"
-                placeholder="Topic / Category (e.g. Architecture, Web AI)..."
+                placeholder="Topic (e.g. Hybrid AI, Architecture)"
                 value={manualTopic}
                 onChange={(e) => setManualTopic(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)]"
+                className="w-full px-3 py-2 bg-[var(--bg-secondary)]/60 border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)]"
               />
 
               <textarea
                 rows={3}
-                placeholder="Front: Question or prompt..."
+                placeholder="Front: Question or recall prompt..."
                 value={manualQuestion}
                 onChange={(e) => setManualQuestion(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)] resize-none"
+                className="w-full px-3 py-2 bg-[var(--bg-secondary)]/60 border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] resize-none"
               />
 
               <textarea
@@ -646,35 +832,45 @@ export default function FlashcardsPage() {
                 value={manualAnswer}
                 onChange={(e) => setManualAnswer(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-blue)] resize-none"
+                className="w-full px-3 py-2 bg-[var(--bg-secondary)]/60 border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] resize-none"
               />
 
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[var(--text-muted)]">Difficulty:</span>
-                <select
-                  value={manualDifficulty}
-                  onChange={(e) => setManualDifficulty(e.target.value as any)}
-                  className="px-2.5 py-1 rounded-md bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs text-[var(--text-primary)]"
+              <div className="flex items-center justify-between text-xs pt-1">
+                <label
+                  htmlFor="wf-card-difficulty"
+                  className="text-[var(--text-secondary)]"
                 >
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
+                  Difficulty
+                </label>
+                <select
+                  id="wf-card-difficulty"
+                  value={manualDifficulty}
+                  onChange={(e) =>
+                    setManualDifficulty(
+                      e.target.value as "easy" | "medium" | "hard"
+                    )
+                  }
+                  className="h-8 px-2.5 bg-[var(--bg-secondary)] border border-[var(--border)] text-xs font-mono text-[var(--text-primary)]"
+                >
+                  <option value="easy">easy</option>
+                  <option value="medium">medium</option>
+                  <option value="hard">hard</option>
                 </select>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3">
+            <div className="flex justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-[var(--bg-tertiary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="h-9 px-4 border border-[var(--border)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={!manualQuestion.trim() || !manualAnswer.trim()}
-                className="px-5 py-2 rounded-xl bg-[var(--action-blue)] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-40"
+                className="h-9 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium cursor-pointer disabled:opacity-40"
               >
                 Save Card
               </button>
