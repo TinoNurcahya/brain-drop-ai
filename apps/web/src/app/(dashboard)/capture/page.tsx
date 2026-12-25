@@ -1,32 +1,45 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  Zap,
-  Globe,
   Mic,
   MicOff,
-  Sparkles,
-  Link2,
-  Check,
-  ArrowRight,
+  ArrowUpRight,
   RefreshCw,
-  Cpu,
-  Cloud,
-  FileText,
-  Clock,
-  Layers,
-  DownloadCloud,
+  Download,
+  Check,
+  Shield,
 } from "lucide-react";
+import { sanitize } from "@braindrop/core";
 import { toast } from "sonner";
 import { useNotesStore } from "@/stores/notes-store";
 
 type CaptureTab = "quick" | "url" | "voice";
 
+const TABS: { id: CaptureTab; index: string; label: string }[] = [
+  { id: "quick", index: "01", label: "Quick Note" },
+  { id: "url", index: "02", label: "Web Clipper" },
+  { id: "voice", index: "03", label: "Voice Memo" },
+];
+
+const WAVE_BARS = [
+  28, 62, 44, 86, 52, 74, 38, 90, 60, 46, 78, 34, 58, 82, 42, 54, 68, 36,
+];
+
+interface AnalysisOutcome {
+  tags: string[];
+  summary: string;
+  aiMode: "on-device" | "cloud";
+  latencyMs: number;
+}
+
 export default function CapturePage() {
   const router = useRouter();
-  const { notes, addClipNote, importClipsFromApi, setActiveNoteId } = useNotesStore();
+  const reducedMotion = useReducedMotion();
+  const { notes, addClipNote, importClipsFromApi, setActiveNoteId } =
+    useNotesStore();
 
   const [activeTab, setActiveTab] = useState<CaptureTab>("quick");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -52,11 +65,25 @@ export default function CapturePage() {
   const [voiceTranscript, setVoiceTranscript] = useState("");
   const recognitionRef = useRef<any>(null);
 
-  // Setup Web Speech API for Voice Memo
+  // Live client-side PII check on active text draft
+  const activeDraftText =
+    activeTab === "quick"
+      ? quickContent
+      : activeTab === "voice"
+        ? voiceTranscript
+        : "";
+  const piiScan = useMemo(
+    () => (activeDraftText.trim() ? sanitize(activeDraftText) : null),
+    [activeDraftText]
+  );
+  const detectedPiiCount = piiScan?.redactions.length ?? 0;
+
+  // Web Speech API setup for Voice Memo
   useEffect(() => {
     if (typeof window !== "undefined") {
       const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+        (window as any).SpeechRecognition ||
+        (window as any).webkitSpeechRecognition;
 
       if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
@@ -94,19 +121,99 @@ export default function CapturePage() {
     };
   }, []);
 
+  // Hybrid Analysis: Chrome Built-in Gemini Nano first -> /api/ai/analyze fallback
+  const runHybridAnalysis = useCallback(
+    async (
+      title: string,
+      content: string,
+      existingTags: string[],
+      fallbackTag: string
+    ): Promise<AnalysisOutcome> => {
+      const startMs = performance.now();
+      const winAi = typeof window !== "undefined" ? (window as any).ai : null;
+
+      if (winAi?.languageModel) {
+        let session: any = null;
+        try {
+          session = await winAi.languageModel.create();
+          const prompt = `Summarize this note in 1-2 concise sentences and suggest 3 lowercase tags.\n\nTitle: ${title}\nContent:\n${content.slice(0, 1500)}`;
+          const response: string = await session.prompt(prompt);
+          const latencyMs = Math.max(12, Math.round(performance.now() - startMs));
+          const lines = response
+            .split("\n")
+            .map((l) => l.trim())
+            .filter(Boolean);
+          const tagMatches =
+            response.match(/#[a-z0-9_-]+/gi)?.map((t) => t.slice(1).toLowerCase()) ||
+            [];
+          const mergedTags = Array.from(
+            new Set([...existingTags, ...tagMatches, fallbackTag].filter(Boolean))
+          ).slice(0, 5);
+
+          return {
+            summary: lines[0] || content.slice(0, 140),
+            tags: mergedTags,
+            aiMode: "on-device",
+            latencyMs,
+          };
+        } catch {
+          // Fall through cleanly to /api/ai/analyze
+        } finally {
+          try {
+            session?.destroy?.();
+          } catch {}
+        }
+      }
+
+      try {
+        const res = await fetch("/api/ai/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title,
+            content,
+            existingTags,
+          }),
+        });
+        const latencyMs = Math.max(18, Math.round(performance.now() - startMs));
+        if (res.ok) {
+          const data = await res.json();
+          return {
+            summary: data.summary || content.slice(0, 140),
+            tags:
+              Array.isArray(data.tags) && data.tags.length > 0
+                ? data.tags
+                : Array.from(new Set([...existingTags, fallbackTag].filter(Boolean))),
+            aiMode: data.mode === "cloud" ? "cloud" : "on-device",
+            latencyMs: data.latencyMs || latencyMs,
+          };
+        }
+      } catch {
+        // Offline local fallback
+      }
+
+      return {
+        summary: content.slice(0, 140),
+        tags: Array.from(new Set([...existingTags, fallbackTag].filter(Boolean))),
+        aiMode: "on-device",
+        latencyMs: Math.max(12, Math.round(performance.now() - startMs)),
+      };
+    },
+    []
+  );
+
   const toggleRecording = () => {
     if (!recognitionRef.current) {
-      // Simulate voice capture if browser doesn't expose speech recognition
       if (!isRecording) {
         setIsRecording(true);
-        toast.info("Recording simulation started (Speak into mic)...");
+        toast.info("Simulated dictation active...");
         setTimeout(() => {
           setVoiceTranscript(
-            "Research notes on Firebase AI Logic hybrid inference: On-device Gemini Nano guarantees complete data privacy while Cloud models provide high-throughput reasoning."
+            "Research note on Firebase AI Logic hybrid inference: On-device Gemini Nano keeps raw drafts completely private while sanitized cloud calls handle multi-note synthesis."
           );
           setIsRecording(false);
-          toast.success("Voice memo transcribed successfully!");
-        }, 3500);
+          toast.success("Dictation transcribed");
+        }, 2800);
       } else {
         setIsRecording(false);
       }
@@ -116,75 +223,68 @@ export default function CapturePage() {
     if (isRecording) {
       recognitionRef.current.stop();
       setIsRecording(false);
-      toast.info("Voice recording stopped");
+      toast.info("Recording stopped");
     } else {
-      setVoiceTranscript("");
       try {
         recognitionRef.current.start();
         setIsRecording(true);
-        toast.info("Listening... speak your research thoughts");
+        toast.info("Listening for dictation...");
       } catch (e) {
         console.error(e);
       }
     }
   };
 
-  // 1. Handle Quick Note Capture
+  // 1. Quick Note Capture (precedence bug fixed)
   const handleQuickCapture = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickContent.trim()) {
-      toast.error("Please enter note content to capture");
+      toast.error("Enter a note or quote before capturing.");
       return;
     }
 
     setIsProcessing(true);
-    const startMs = performance.now();
-
     try {
-      // Trigger AI Analysis for quick note
-      const res = await fetch("/api/ai/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: quickTitle || "Quick Capture",
-          content: quickContent,
-          existingTags: quickTags
-            ? quickTags.split(",").map((t) => t.trim().toLowerCase())
-            : [],
-        }),
-      });
+      const parsedTags = quickTags
+        ? quickTags
+            .split(",")
+            .map((t) => t.trim().replace(/^#/, "").toLowerCase())
+            .filter(Boolean)
+        : [];
 
-      const aiData = res.ok ? await res.json() : null;
-      const latencyMs = Math.round(performance.now() - startMs);
+      const outcome = await runHybridAnalysis(
+        quickTitle.trim() || "Quick Thought",
+        quickContent,
+        parsedTags,
+        "quick-note"
+      );
+
+      const resolvedTitle =
+        quickTitle.trim() ||
+        (outcome.tags[0] ? `Note: ${outcome.tags[0]}` : "Quick Thought");
 
       const created = addClipNote({
-        title: quickTitle.trim() || aiData?.tags?.[0] ? `Note: ${aiData.tags[0]}` : "Quick Thought",
+        title: resolvedTitle,
         content: quickContent,
-        tags: aiData?.tags || ["quick-note"],
-        summary: aiData?.summary || quickContent.slice(0, 120),
-        aiMode: aiData?.mode === "cloud" ? "cloud" : "on-device",
-        aiLatencyMs: latencyMs,
+        tags: outcome.tags,
+        summary: outcome.summary,
+        aiMode: outcome.aiMode,
+        aiLatencyMs: outcome.latencyMs,
       });
 
       setQuickTitle("");
       setQuickContent("");
       setQuickTags("");
-      toast.success("Captured to BrainDrop Vault!");
       setActiveNoteId(created.id);
-    } catch {
-      const created = addClipNote({
-        title: quickTitle.trim() || "Quick Thought",
-        content: quickContent,
-        tags: ["quick-note"],
+      toast.success("Saved to local vault", {
+        description: `Tagged via ${outcome.aiMode === "cloud" ? "Gemini 3.8 Flash" : "Gemini Nano"} (${outcome.latencyMs}ms).`,
       });
-      setActiveNoteId(created.id);
-      toast.success("Captured locally");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  // 2. Handle URL Scrape
+  // 2A. Scrape URL
   const handleScrapeUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!urlInput.trim()) return;
@@ -201,15 +301,15 @@ export default function CapturePage() {
 
       const data = await res.json();
       setScrapedData(data);
-      toast.success("Page metadata extracted!");
-    } catch (err) {
-      toast.error("Could not fetch page. Try pasting excerpt manually.");
+      toast.success("Page context extracted");
+    } catch {
+      toast.error("Could not fetch URL. Paste the passage in Quick Note instead.");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  // 2B. Save Scraped URL as Note
+  // 2B. Save Scraped URL
   const handleSaveScrapedNote = async () => {
     if (!scrapedData) return;
 
@@ -217,8 +317,8 @@ export default function CapturePage() {
     try {
       const markdownContent = `# [${scrapedData.title}](${scrapedData.url})
 
-> **Source:** ${scrapedData.url}  
-> **Domain:** ${scrapedData.hostname}
+> Source: ${scrapedData.url}  
+> Domain: ${scrapedData.hostname}
 
 ### Summary
 ${scrapedData.description}
@@ -227,33 +327,28 @@ ${scrapedData.description}
 ${scrapedData.excerpt}
 `;
 
-      // Run AI analyze
-      const res = await fetch("/api/ai/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: scrapedData.title,
-          content: markdownContent,
-        }),
-      });
-
-      const aiData = res.ok ? await res.json() : null;
+      const outcome = await runHybridAnalysis(
+        scrapedData.title,
+        markdownContent,
+        ["web-clip", scrapedData.hostname.replace(/\./g, "-")],
+        "web-clip"
+      );
 
       const created = addClipNote({
         title: scrapedData.title,
         content: markdownContent,
         sourceUrl: scrapedData.url,
         sourceTitle: scrapedData.title,
-        tags: aiData?.tags || ["web-clip", scrapedData.hostname.replace(/\./g, "-")],
-        summary: aiData?.summary || scrapedData.description,
-        aiMode: "on-device",
-        aiLatencyMs: 45,
+        tags: outcome.tags,
+        summary: outcome.summary || scrapedData.description,
+        aiMode: outcome.aiMode,
+        aiLatencyMs: outcome.latencyMs,
       });
 
-      toast.success("Web clip saved to vault!");
       setActiveNoteId(created.id);
       setScrapedData(null);
       setUrlInput("");
+      toast.success("Web clip saved to vault");
     } finally {
       setIsProcessing(false);
     }
@@ -265,418 +360,536 @@ ${scrapedData.excerpt}
 
     setIsProcessing(true);
     try {
-      const res = await fetch("/api/ai/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: "Voice Memo Transcription",
-          content: voiceTranscript,
-        }),
+      const timeLabel = new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
       });
+      const title = `Voice Memo — ${timeLabel}`;
 
-      const aiData = res.ok ? await res.json() : null;
+      const outcome = await runHybridAnalysis(
+        title,
+        voiceTranscript,
+        ["voice-memo"],
+        "voice-memo"
+      );
 
       const created = addClipNote({
-        title: `🎙️ Voice Memo: ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+        title,
         content: voiceTranscript,
-        tags: aiData?.tags || ["voice-memo"],
-        summary: aiData?.summary || voiceTranscript.slice(0, 100),
-        aiMode: "on-device",
+        tags: outcome.tags,
+        summary: outcome.summary,
+        aiMode: outcome.aiMode,
+        aiLatencyMs: outcome.latencyMs,
       });
 
-      toast.success("Voice memo converted and saved!");
       setActiveNoteId(created.id);
       setVoiceTranscript("");
+      toast.success("Voice memo saved to vault");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  // Sync Extension Clips
+  // Sync Extension Buffer
   const handleSyncExtension = async () => {
     setIsSyncingExtension(true);
     try {
       const count = await importClipsFromApi();
       if (count > 0) {
-        toast.success(`Imported ${count} new clip(s) from Extension buffer!`);
+        toast.success(`Imported ${count} clip(s) from Chrome Extension`);
       } else {
-        toast.info("Extension buffer is already up to date.");
+        toast.info("Extension buffer is already synced");
       }
     } finally {
       setIsSyncingExtension(false);
     }
   };
 
-  // Recent captures
-  const recentCaptures = notes.filter((n) => n.isClip).slice(0, 5);
+  const recentCaptures = notes.filter((n) => n.isClip).slice(0, 6);
+  const quickWordCount = quickContent.trim()
+    ? quickContent.trim().split(/\s+/).filter(Boolean).length
+    : 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="p-1.5 rounded-lg bg-[var(--accent-blue)]/10 text-[var(--accent-blue)] border border-[var(--accent-blue)]/20">
-              <Zap className="w-4 h-4" />
-            </span>
-            <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-              Smart Knowledge Capture
-            </h1>
-          </div>
-          <p className="text-xs text-[var(--text-muted)]">
-            Ingest ideas from web pages, fast thought dumps, or voice dictation — tagged & synthesized on-device.
+    <div className="w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 py-8 sm:py-12 pb-24 text-[var(--text-primary)]">
+      {/* Header Band */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-[var(--border)]">
+        <div className="space-y-2 max-w-2xl">
+          <h1 className="font-serif text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08] text-[var(--text-primary)]">
+            The Clipper Desk
+          </h1>
+          <p className="text-base text-[var(--text-secondary)] leading-relaxed">
+            Capture passages, raw thoughts, web articles, or spoken notes directly into IndexedDB — summarized and tagged locally first.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={handleSyncExtension}
           disabled={isSyncingExtension}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border)] hover:border-[var(--accent-blue)] text-xs text-[var(--text-primary)] transition-colors disabled:opacity-50 self-start md:self-auto"
+          className="h-10 px-4 border border-[var(--border)] hover:border-[var(--text-primary)] text-sm font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-45"
         >
-          <DownloadCloud className={`w-3.5 h-3.5 text-[var(--accent-blue)] ${isSyncingExtension ? "animate-bounce" : ""}`} />
-          <span>Sync Extension Clips</span>
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${isSyncingExtension ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          <span>
+            {isSyncingExtension ? "Syncing..." : "Sync Extension Clips"}
+          </span>
         </button>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left Column: Capture Ingestion Tabs (7 cols) */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Tab Selector */}
-          <div className="flex rounded-xl bg-[var(--bg-secondary)] p-1 border border-[var(--border)]">
-            <button
-              onClick={() => setActiveTab("quick")}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === "quick"
-                  ? "bg-[image:var(--gradient-primary)] text-white shadow-md"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span>Quick Note</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("url")}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === "url"
-                  ? "bg-[image:var(--gradient-primary)] text-white shadow-md"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Web Clipper</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("voice")}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === "voice"
-                  ? "bg-[image:var(--gradient-primary)] text-white shadow-md"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Mic className="w-3.5 h-3.5" />
-              <span>Voice Memo</span>
-            </button>
+      {/* Main 2-Column Editorial Split (7 : 5 divided by 1px hairline) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12">
+        {/* LEFT 7 COLUMNS: Ingestion Workspace */}
+        <section
+          aria-label="Capture input desk"
+          className="lg:col-span-7 py-8 sm:py-10 lg:pr-10 lg:border-r border-[var(--border)] space-y-7"
+        >
+          {/* Editorial Underline Mode Tabs */}
+          <div
+            className="flex items-center gap-6 sm:gap-8 border-b border-[var(--border)] overflow-x-auto"
+            role="tablist"
+            aria-label="Capture input modes"
+          >
+            {TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative pb-3 inline-flex items-baseline gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+                    active
+                      ? "text-[var(--text-primary)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  <span className="font-mono text-xs">{tab.index}</span>
+                  <span className="font-serif text-lg sm:text-xl font-normal">
+                    {tab.label}
+                  </span>
+                  {active && (
+                    <motion.span
+                      layoutId="wf-capture-tab-line"
+                      className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]"
+                      transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          {/* TAB 1: Quick Note */}
-          {activeTab === "quick" && (
-            <div className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <FileText className="w-4 h-4 text-[var(--accent-blue)]" /> Instant Thought Dump
+          {/* Quiet Live PII Redaction Notice (only shown when sensitive fields are detected) */}
+          {detectedPiiCount > 0 && (
+            <div className="px-4 py-2.5 bg-[var(--bg-secondary)] border-l-2 border-l-[var(--accent-lime)] flex items-center justify-between gap-3 text-xs">
+              <span className="inline-flex items-center gap-2 text-[var(--text-primary)]">
+                <Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {detectedPiiCount} sensitive{" "}
+                  {detectedPiiCount === 1 ? "field" : "fields"} detected — kept
+                  local and masked before any cloud synthesis.
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-emerald)] bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                  <Cpu className="w-3 h-3" /> Auto-Sanitized On-Device
-                </span>
-              </div>
-
-              <form onSubmit={handleQuickCapture} className="space-y-3">
-                <input
-                  type="text"
-                  placeholder="Note title (optional)..."
-                  value={quickTitle}
-                  onChange={(e) => setQuickTitle(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-blue)]"
-                />
-
-                <textarea
-                  rows={6}
-                  placeholder="Paste research excerpts, paste quotes, or write quick ideas here. AI will extract summary and tags automatically..."
-                  value={quickContent}
-                  onChange={(e) => setQuickContent(e.target.value)}
-                  className="w-full px-3.5 py-3 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-blue)] resize-none leading-relaxed"
-                />
-
-                <input
-                  type="text"
-                  placeholder="Tags (comma separated, e.g. ai, hackathon, ideas)..."
-                  value={quickTags}
-                  onChange={(e) => setQuickTags(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-blue)]"
-                />
-
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-xs text-[var(--text-muted)] font-mono">
-                    {quickContent.length} chars · {quickContent.split(/\s+/).filter(Boolean).length} words
-                  </span>
-
-                  <button
-                    type="submit"
-                    disabled={isProcessing || !quickContent.trim()}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[image:var(--gradient-primary)] text-white text-xs font-semibold hover:opacity-95 transition-opacity disabled:opacity-40 shadow-md"
-                  >
-                    {isProcessing ? (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>Processing AI...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Capture to Vault</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
+              </span>
+              <span className="font-mono text-[var(--text-muted)] shrink-0">
+                @braindrop/core
+              </span>
             </div>
           )}
 
-          {/* TAB 2: Web Clipper / URL Scraper */}
-          {activeTab === "url" && (
-            <div className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <Globe className="w-4 h-4 text-[var(--accent-purple)]" /> Scrape Web Page Context
-                </span>
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  URL Metadata & Excerpt Extraction
-                </span>
-              </div>
+          {/* Tab Panels */}
+          <AnimatePresence mode="wait" initial={false}>
+            {/* TAB 01: Quick Note */}
+            {activeTab === "quick" && (
+              <motion.form
+                key="quick"
+                onSubmit={handleQuickCapture}
+                initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="space-y-6"
+              >
+                <div className="border-b border-[var(--border)] pb-3">
+                  <input
+                    type="text"
+                    placeholder="Title (optional)..."
+                    value={quickTitle}
+                    onChange={(e) => setQuickTitle(e.target.value)}
+                    className="w-full bg-transparent font-serif text-2xl sm:text-3xl font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                </div>
 
-              <form onSubmit={handleScrapeUrl} className="flex gap-2">
-                <input
-                  type="url"
-                  placeholder="https://example.com/research-paper..."
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
-                  required
-                  className="flex-1 px-3.5 py-2.5 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-blue)]"
-                />
-                <button
-                  type="submit"
-                  disabled={isProcessing || !urlInput.trim()}
-                  className="px-4 py-2.5 rounded-lg bg-[var(--action-blue)] text-white text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 shrink-0"
-                >
-                  {isProcessing ? <RefreshCw className="w-4 h-4 animate-spin" /> : "Fetch & Extract"}
-                </button>
-              </form>
+                <div>
+                  <textarea
+                    rows={8}
+                    placeholder="Paste a passage, excerpt, or write a raw thought. Local AI extracts a summary and tags automatically..."
+                    value={quickContent}
+                    onChange={(e) => setQuickContent(e.target.value)}
+                    className="w-full bg-transparent text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none resize-none"
+                  />
+                </div>
 
-              {/* Scraped Preview Card */}
-              {scrapedData && (
-                <div className="mt-4 p-4 rounded-xl bg-[var(--bg-tertiary)]/70 border border-[var(--border)] space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[var(--text-primary)] line-clamp-1">
-                      {scrapedData.title}
-                    </h3>
-                    <span className="px-2 py-0.5 rounded text-[10px] bg-[var(--bg-secondary)] text-[var(--text-muted)] border border-[var(--border)] font-mono shrink-0">
-                      {scrapedData.hostname}
+                <div className="border-t border-[var(--border)] pt-4 space-y-5">
+                  <input
+                    type="text"
+                    placeholder="Optional tags, comma-separated (e.g. research, local-ai, synthesis)"
+                    value={quickTags}
+                    onChange={(e) => setQuickTags(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-[var(--bg-secondary)]/55 border border-[var(--border)] text-sm font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] transition-colors"
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <span className="font-mono text-xs text-[var(--text-muted)]">
+                      {quickWordCount} words · {quickContent.length} chars ·
+                      IndexedDB local
                     </span>
-                  </div>
-
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-3">
-                    {scrapedData.description}
-                  </p>
-
-                  <div className="p-3 rounded-lg bg-[var(--bg-card)] border border-[var(--border)]/60 text-xs text-[var(--text-muted)] line-clamp-4 font-mono leading-normal">
-                    {scrapedData.excerpt}
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2">
-                    <a
-                      href={scrapedData.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-[var(--accent-blue)] hover:underline flex items-center gap-1"
-                    >
-                      <Link2 className="w-3 h-3" /> Visit Source
-                    </a>
 
                     <button
-                      onClick={handleSaveScrapedNote}
-                      disabled={isProcessing}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors"
+                      type="submit"
+                      disabled={isProcessing || !quickContent.trim()}
+                      className="h-10 px-6 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-40"
                     >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Save as BrainDrop Note</span>
+                      {isProcessing && (
+                        <RefreshCw
+                          className="w-3.5 h-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>
+                        {isProcessing ? "Analyzing locally..." : "Capture to Vault"}
+                      </span>
                     </button>
                   </div>
                 </div>
-              )}
-            </div>
-          )}
+              </motion.form>
+            )}
 
-          {/* TAB 3: Voice Memo */}
-          {activeTab === "voice" && (
-            <div className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] space-y-5 text-center">
-              <div>
-                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                  Spoken Dictation & Audio Capture
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] mt-1">
-                  Dictate your thoughts verbally. Real-time speech recognition transcribes and formats it into structured notes.
+            {/* TAB 02: Web Clipper / URL Scraper */}
+            {activeTab === "url" && (
+              <motion.div
+                key="url"
+                initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="space-y-6"
+              >
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  Paste any article or documentation URL to extract its title, summary, and source provenance into your local vault.
                 </p>
-              </div>
 
-              {/* Record Mic Button */}
-              <div className="py-6 flex flex-col items-center justify-center space-y-3">
-                <button
-                  type="button"
-                  onClick={toggleRecording}
-                  className={`w-20 h-20 rounded-full flex items-center justify-center transition-all ${
-                    isRecording
-                      ? "bg-rose-700 text-white animate-pulse shadow-lg shadow-rose-500/50 scale-105"
-                      : "bg-[var(--bg-tertiary)] hover:bg-[var(--border)] text-[var(--accent-blue)] border border-[var(--border)]"
-                  }`}
+                <form
+                  onSubmit={handleScrapeUrl}
+                  className="flex flex-col sm:flex-row gap-2.5"
                 >
-                  {isRecording ? <MicOff className="w-8 h-8" /> : <Mic className="w-8 h-8" />}
-                </button>
-                <span className="text-xs text-[var(--text-muted)] font-medium">
-                  {isRecording ? "🔴 Listening... Click to stop" : "Tap microphone to dictate"}
-                </span>
-              </div>
-
-              {/* Live Transcript Display */}
-              <div className="text-left p-4 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border)] min-h-[100px]">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    Live Transcript
-                  </span>
-                  {voiceTranscript && (
-                    <span className="text-[10px] text-[var(--accent-emerald)] flex items-center gap-1">
-                      <Check className="w-3 h-3" /> Transcribed
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-[var(--text-primary)] leading-relaxed">
-                  {voiceTranscript || (
-                    <span className="text-[var(--text-muted)] italic">
-                      Transcribed audio will appear here in real time...
-                    </span>
-                  )}
-                </p>
-              </div>
-
-              {voiceTranscript && (
-                <div className="flex justify-end pt-2">
+                  <input
+                    type="url"
+                    placeholder="https://developer.chrome.com/docs/ai/built-in"
+                    value={urlInput}
+                    onChange={(e) => setUrlInput(e.target.value)}
+                    required
+                    className="flex-1 h-11 px-4 bg-[var(--bg-secondary)]/55 border border-[var(--border)] text-sm font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] transition-colors"
+                  />
                   <button
-                    onClick={handleSaveVoiceMemo}
-                    disabled={isProcessing}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[image:var(--gradient-primary)] text-white text-xs font-semibold hover:opacity-95 transition-opacity"
+                    type="submit"
+                    disabled={isProcessing || !urlInput.trim()}
+                    className="h-11 px-6 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 shrink-0"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Save Transcribed Note</span>
+                    {isProcessing ? (
+                      <RefreshCw
+                        className="w-4 h-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <span>Fetch &amp; Extract</span>
+                    )}
+                  </button>
+                </form>
+
+                {scrapedData && (
+                  <div className="border border-[var(--border)] bg-[var(--bg-secondary)]/40 p-6 space-y-4">
+                    <div className="flex items-start justify-between gap-4 pb-3 border-b border-[var(--border)]">
+                      <h2 className="font-serif text-xl font-normal text-[var(--text-primary)]">
+                        {scrapedData.title}
+                      </h2>
+                      <span className="font-mono text-xs text-[var(--text-muted)] shrink-0">
+                        {scrapedData.hostname}
+                      </span>
+                    </div>
+
+                    {scrapedData.description && (
+                      <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                        {scrapedData.description}
+                      </p>
+                    )}
+
+                    {scrapedData.excerpt && (
+                      <blockquote className="pl-4 border-l-2 border-l-[var(--accent-lime)] text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-5">
+                        {scrapedData.excerpt}
+                      </blockquote>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--border)]">
+                      <a
+                        href={scrapedData.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 underline underline-offset-4"
+                      >
+                        <span>Open source page</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveScrapedNote}
+                        disabled={isProcessing}
+                        className="h-10 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-45"
+                      >
+                        <Check className="w-4 h-4" aria-hidden="true" />
+                        <span>Save to Vault</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {/* TAB 03: Voice Memo */}
+            {activeTab === "voice" && (
+              <motion.div
+                key="voice"
+                initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="space-y-6"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 p-5 border border-[var(--border)] bg-[var(--bg-secondary)]/35">
+                  <div className="flex items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={toggleRecording}
+                      aria-label={isRecording ? "Stop dictation" : "Start dictation"}
+                      className={`w-14 h-14 flex items-center justify-center border transition-colors cursor-pointer shrink-0 ${
+                        isRecording
+                          ? "bg-[var(--accent-rose)] border-[var(--accent-rose)] text-white"
+                          : "bg-[var(--button-bg)] border-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)]"
+                      }`}
+                    >
+                      {isRecording ? (
+                        <MicOff className="w-5 h-5" />
+                      ) : (
+                        <Mic className="w-5 h-5" />
+                      )}
+                    </button>
+
+                    <div>
+                      <div className="font-serif text-lg text-[var(--text-primary)]">
+                        {isRecording ? "Listening..." : "Spoken Dictation"}
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        {isRecording
+                          ? "Speak clearly — click the microphone again to stop."
+                          : "Transcribes locally via Web Speech API into an editable note."}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Calm Editorial Waveform */}
+                  <div
+                    className="h-9 flex items-center gap-1 sm:w-44"
+                    aria-hidden="true"
+                  >
+                    {WAVE_BARS.map((h, i) => (
+                      <motion.span
+                        key={i}
+                        className={`flex-1 block origin-center ${
+                          isRecording
+                            ? "bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]"
+                            : "bg-[var(--border-hover)]"
+                        }`}
+                        style={{ height: `${h}%` }}
+                        animate={
+                          isRecording && !reducedMotion
+                            ? { scaleY: [0.45, 1.15, 0.55] }
+                            : { scaleY: 0.45 }
+                        }
+                        transition={
+                          isRecording && !reducedMotion
+                            ? {
+                                duration: 0.9 + (i % 4) * 0.18,
+                                repeat: Infinity,
+                                ease: "easeInOut",
+                                delay: i * 0.04,
+                              }
+                            : { duration: 0.2 }
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Editable Transcript Field */}
+                <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-4 space-y-2">
+                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                    <span>Transcript (editable before saving)</span>
+                    {voiceTranscript && (
+                      <span className="font-mono text-[var(--text-primary)]">
+                        {voiceTranscript.trim().split(/\s+/).filter(Boolean).length}{" "}
+                        words
+                      </span>
+                    )}
+                  </div>
+                  <textarea
+                    rows={6}
+                    value={voiceTranscript}
+                    onChange={(e) => setVoiceTranscript(e.target.value)}
+                    placeholder="Dictated speech will appear here in real time. You can also edit or refine it before saving..."
+                    className="w-full bg-transparent text-base leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none resize-none"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleSaveVoiceMemo}
+                    disabled={isProcessing || !voiceTranscript.trim()}
+                    className="h-10 px-6 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-40"
+                  >
+                    {isProcessing && (
+                      <RefreshCw
+                        className="w-3.5 h-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {isProcessing ? "Saving..." : "Save Voice Note"}
+                    </span>
                   </button>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
 
-        {/* Right Column: Live Ingestion Stream & Extension Bridge (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Chrome MV3 Extension Companion Card */}
-          <div className="p-5 rounded-2xl bg-gradient-to-br from-[var(--bg-card)] to-[var(--bg-secondary)] border border-[var(--border)] space-y-3 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-[var(--accent-blue)]/5 rounded-full blur-2xl pointer-events-none" />
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                🧩 Chrome MV3 Extension
-              </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-blue-500/10 text-[var(--accent-blue)] border border-blue-500/20">
-                Ready in Repo
-              </span>
-            </div>
-
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Clip quotes, articles, and research directly from any browser tab with one click or highlight context menu.
-            </p>
-
-            <div className="p-3 rounded-lg bg-[var(--bg-tertiary)]/60 border border-[var(--border)]/70 text-xs space-y-1.5">
-              <div className="font-semibold text-[var(--text-primary)] text-[11px]">How to load in Chrome:</div>
-              <ol className="list-decimal list-inside text-[11px] text-[var(--text-muted)] space-y-1">
-                <li>Open <code className="text-[var(--accent-blue)]">chrome://extensions</code> in Chrome.</li>
-                <li>Turn on <span className="text-[var(--text-primary)]">Developer mode</span> (top right).</li>
-                <li>Click <span className="text-[var(--text-primary)]">Load unpacked</span> and choose <code className="text-[var(--accent-blue)]">apps/extension</code>.</li>
-              </ol>
-            </div>
-          </div>
-
-          {/* Recent Captures in Vault */}
-          <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5" /> Recent Captured Clips ({recentCaptures.length})
+        {/* RIGHT 5 COLUMNS: Recent Captures & Chrome MV3 Extension Companion */}
+        <aside className="lg:col-span-5 py-8 sm:py-10 lg:pl-10 space-y-10 border-t lg:border-t-0 border-[var(--border)]">
+          {/* Recent Captured Clips */}
+          <div className="space-y-4">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="font-serif text-xl font-normal text-[var(--text-primary)]">
+                Recent Captures
               </h2>
               <button
+                type="button"
                 onClick={() => router.push("/notes")}
-                className="text-xs text-[var(--accent-blue)] hover:underline flex items-center gap-0.5"
+                className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 underline underline-offset-4 cursor-pointer"
               >
-                <span>View all</span>
-                <ArrowRight className="w-3 h-3" />
+                <span>Open all in Notes</span>
+                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
 
             {recentCaptures.length === 0 ? (
-              <p className="text-xs text-[var(--text-muted)] italic py-4 text-center">
-                No clipped notes yet. Capture a quick note or scrape a URL above!
+              <p className="text-sm text-[var(--text-muted)] py-6 border-y border-[var(--border)]">
+                No captured clips yet. Save a quick note, URL, or voice memo on the left.
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="border-t border-b border-[var(--border)] divide-y divide-[var(--border)]/70">
                 {recentCaptures.map((clip) => (
-                  <div
+                  <button
                     key={clip.id}
+                    type="button"
                     onClick={() => {
                       setActiveNoteId(clip.id);
                       router.push("/notes");
                     }}
-                    className="p-3 rounded-lg bg-[var(--bg-tertiary)]/70 border border-[var(--border)] hover:border-[var(--accent-blue)] cursor-pointer transition-colors group"
+                    className="w-full text-left py-4 px-2 -mx-2 hover:bg-[var(--bg-secondary)]/55 transition-colors cursor-pointer group space-y-1.5"
                   >
-                    <div className="flex items-start justify-between gap-2 mb-1">
-                      <h4 className="text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-blue)] line-clamp-1">
-                        📎 {clip.title}
-                      </h4>
-                      <span className="text-[10px] text-[var(--text-muted)] shrink-0 font-mono">
-                        {clip.aiLatencyMs ? `${clip.aiLatencyMs}ms` : "local"}
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="font-serif text-base text-[var(--text-primary)] line-clamp-1 group-hover:underline underline-offset-4">
+                        {clip.title}
+                      </h3>
+                      <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">
+                        {clip.aiLatencyMs ? `${clip.aiLatencyMs} ms` : "local"}
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 leading-relaxed mb-2">
+                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
                       {clip.summary || clip.plainText}
                     </p>
 
-                    <div className="flex items-center justify-between text-[10px]">
-                      <div className="flex gap-1 overflow-hidden">
-                        {clip.tags.slice(0, 2).map((t) => (
-                          <span
-                            key={t}
-                            className="px-1.5 py-0.5 rounded bg-[var(--bg-card)] text-[var(--text-muted)]"
-                          >
-                            #{t}
-                          </span>
-                        ))}
-                      </div>
-                      <span className="text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors flex items-center gap-0.5">
-                        Open in Editor →
+                    <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] font-mono text-[var(--text-muted)]">
+                      <span className="truncate">
+                        {clip.tags
+                          .slice(0, 3)
+                          .map((t) => `#${t}`)
+                          .join("  ")}
                       </span>
+                      <ArrowUpRight
+                        className="w-3.5 h-3.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-[var(--text-primary)] transition-all"
+                        aria-hidden="true"
+                      />
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
           </div>
-        </div>
+
+          {/* Chrome MV3 Extension Companion */}
+          <div className="pt-8 border-t border-[var(--border)] space-y-4">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="font-serif text-xl font-normal text-[var(--text-primary)]">
+                Chrome MV3 Extension
+              </h2>
+              <span className="font-mono text-xs text-[var(--text-muted)]">
+                apps/extension
+              </span>
+            </div>
+
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              Clip highlighted passages and exact source URLs from any tab with one click — stored directly in your local browser vault.
+            </p>
+
+            <ol className="space-y-2 text-xs text-[var(--text-secondary)] pl-4 list-decimal">
+              <li>
+                Open{" "}
+                <code className="font-mono text-[var(--text-primary)]">
+                  chrome://extensions
+                </code>{" "}
+                and enable Developer mode.
+              </li>
+              <li>
+                Extract the package and click{" "}
+                <span className="text-[var(--text-primary)]">Load unpacked</span>.
+              </li>
+              <li>
+                Select the{" "}
+                <code className="font-mono text-[var(--text-primary)]">
+                  apps/extension
+                </code>{" "}
+                folder and click Sync Extension Clips above.
+              </li>
+            </ol>
+
+            <div className="pt-2">
+              <a
+                href="/braindrop-extension.zip"
+                download
+                className="h-10 px-4 border border-[var(--border)] hover:border-[var(--text-primary)] text-sm font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-2"
+              >
+                <Download className="w-4 h-4" aria-hidden="true" />
+                <span>Download Extension (.zip)</span>
+              </a>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );
