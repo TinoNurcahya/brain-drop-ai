@@ -1,4 +1,4 @@
-﻿# 🧠 BrainDrop AI
+# 🧠 BrainDrop AI
 
 [![Build](https://github.com/tinonurcahya/braindrop-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/tinonurcahya/braindrop-ai/actions)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
@@ -8,6 +8,20 @@
 > **Capture anything, forget nothing — your second brain that never leaves your device.**
 
 BrainDrop AI is a privacy-first knowledge capture and research assistant built with **Firebase AI Logic Hybrid Inference**. Clip content from the web, organize notes with AI-powered tagging and linking, and visualize your knowledge graph — all while keeping your personal data on-device.
+
+---
+
+## 📸 Product Showcase & Dual-Theme Preview
+
+BrainDrop AI adopts a disciplined **60–30–10 editorial theme system** spanning **Parchment Light (`#FFFCF8`)** and **Obsidian Dark (`#12110E`)** with Electric Acid-Lime (`#E7E72B`) interaction accents, connected via a live **Symbiote Tendril-Web ViewTransition** inside [`./docs/screenshot/`](./docs/screenshot/).
+
+### Dual-Theme Live Transition — Obsidian Dark ↔ Parchment Light (`/notes`)
+
+| Obsidian Dark (`#12110E`) ↔ Parchment Light (`#FFFCF8`) — Live Tendril-Web Mask Transition |
+| :---: |
+| ![BrainDrop Dual-Theme Live Transition](./docs/screenshot/theme-transition-venom.png) |
+
+---
 
 ## 🏗️ Architecture
 

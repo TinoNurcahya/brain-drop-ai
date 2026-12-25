@@ -4,33 +4,27 @@ import { useEffect, useState, useRef, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Search,
-  FileText,
-  Network,
-  LayoutDashboard,
-  BookmarkPlus,
-  Zap,
   Plus,
-  Sparkles,
   SunMoon,
-  ArrowRight,
   X,
   CornerDownLeft,
 } from "lucide-react";
 import { useNotesStore } from "@/stores/notes-store";
+import { useTheme } from "@/components/layout/ThemeProvider";
 
 interface ActionItem {
   id: string;
-  category: "Navigation" | "Notes" | "Actions";
+  category: "Rooms" | "Actions" | "Notes";
   title: string;
   subtitle?: string;
-  icon: typeof FileText;
-  badge?: string;
+  meta?: string;
   onSelect: () => void;
 }
 
 export function WorkspaceCommandPalette() {
   const pathname = usePathname();
   const router = useRouter();
+  const { toggleTheme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -40,12 +34,10 @@ export function WorkspaceCommandPalette() {
   const createNote = useNotesStore((s) => s.createNote);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
 
-  // Strictly disabled on landing page per design choice
+  // Strictly disabled on landing page ("/")
   const isWorkspace = pathname !== "/";
 
-  // Global keyboard listener for Cmd+K / Ctrl+K and custom trigger
   useEffect(() => {
     if (!isWorkspace) {
       setIsOpen(false);
@@ -75,36 +67,32 @@ export function WorkspaceCommandPalette() {
     };
   }, [isWorkspace]);
 
-  // Focus input when opened
   useEffect(() => {
     if (isOpen) {
       setQuery("");
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setTimeout(() => inputRef.current?.focus(), 40);
     }
   }, [isOpen]);
 
-  // Build searchable items
   const items: ActionItem[] = useMemo(() => {
     const list: ActionItem[] = [];
 
-    // 1. Navigation Routes
     const routes = [
-      { id: "nav-notes", title: "Notes Explorer", path: "/notes", icon: FileText, badge: "Workspace" },
-      { id: "nav-graph", title: "Knowledge Topology Graph", path: "/graph", icon: Network, badge: "Graph" },
-      { id: "nav-dashboard", title: "Analytics Dashboard", path: "/dashboard", icon: LayoutDashboard, badge: "Metrics" },
-      { id: "nav-capture", title: "Smart Capture Clipper", path: "/capture", icon: BookmarkPlus, badge: "Clipper" },
-      { id: "nav-flashcards", title: "Spaced Repetition Cards", path: "/flashcards", icon: Zap, badge: "SRS" },
+      { id: "nav-capture", title: "Capture", path: "/capture", meta: "01" },
+      { id: "nav-notes", title: "Notes", path: "/notes", meta: "02" },
+      { id: "nav-graph", title: "Knowledge Graph", path: "/graph", meta: "03" },
+      { id: "nav-flashcards", title: "Flashcards", path: "/flashcards", meta: "04" },
+      { id: "nav-dashboard", title: "Dashboard", path: "/dashboard", meta: "05" },
     ];
 
     routes.forEach((r) => {
       list.push({
         id: r.id,
-        category: "Navigation",
+        category: "Rooms",
         title: r.title,
         subtitle: r.path,
-        icon: r.icon,
-        badge: r.badge,
+        meta: r.meta,
         onSelect: () => {
           router.push(r.path);
           setIsOpen(false);
@@ -112,20 +100,18 @@ export function WorkspaceCommandPalette() {
       });
     });
 
-    // 2. Quick Actions
     list.push({
       id: "act-new-note",
       category: "Actions",
-      title: "Create New Note",
-      subtitle: "Instant clean canvas in notes editor",
-      icon: Plus,
-      badge: "Action",
+      title: "New Manuscript Note",
+      subtitle: "Create an untitled note in your local vault",
+      meta: "⌘N",
       onSelect: () => {
         const newNote = createNote({
           title: "Untitled Note",
-          content: "<p>Start typing...</p>",
-          plainText: "Start typing...",
-          tags: ["quick-note"],
+          content: "",
+          plainText: "",
+          tags: [],
           isClip: false,
         });
         setActiveNoteId(newNote.id);
@@ -137,28 +123,21 @@ export function WorkspaceCommandPalette() {
     list.push({
       id: "act-theme",
       category: "Actions",
-      title: "Toggle Color Theme",
-      subtitle: "Switch between dark cosmic and light mode",
-      icon: SunMoon,
-      badge: "Theme",
+      title: "Switch Parchment / Obsidian Theme",
+      subtitle: "Toggle light and dark editorial surfaces",
       onSelect: () => {
-        const current = document.documentElement.dataset.theme;
-        const next = current === "light" ? "dark" : "light";
-        document.documentElement.dataset.theme = next;
-        localStorage.setItem("braindrop-theme", next);
+        toggleTheme();
         setIsOpen(false);
       },
     });
 
-    // 3. Vault Notes
     notes.slice(0, 30).forEach((note) => {
       list.push({
         id: `note-${note.id}`,
         category: "Notes",
-        title: note.title || "Untitled Thought",
-        subtitle: note.tags?.length ? `#${note.tags.join(" #")}` : "Local note",
-        icon: FileText,
-        badge: note.isClip ? "Clip" : "Note",
+        title: note.title || "Untitled Note",
+        subtitle: note.tags?.length ? note.tags.map((t) => `#${t}`).join(" ") : "Local vault",
+        meta: note.isClip ? "Clip" : "Note",
         onSelect: () => {
           setActiveNoteId(note.id);
           router.push("/notes");
@@ -168,9 +147,8 @@ export function WorkspaceCommandPalette() {
     });
 
     return list;
-  }, [notes, router, setActiveNoteId, createNote]);
+  }, [notes, router, setActiveNoteId, createNote, toggleTheme]);
 
-  // Filter items by search query
   const filteredItems = useMemo(() => {
     if (!query.trim()) return items;
     const q = query.toLowerCase();
@@ -178,16 +156,14 @@ export function WorkspaceCommandPalette() {
       (item) =>
         item.title.toLowerCase().includes(q) ||
         (item.subtitle && item.subtitle.toLowerCase().includes(q)) ||
-        (item.badge && item.badge.toLowerCase().includes(q))
+        (item.meta && item.meta.toLowerCase().includes(q))
     );
   }, [items, query]);
 
-  // Keep selected index within bounds
   useEffect(() => {
     setSelectedIndex(0);
   }, [query]);
 
-  // Arrow key navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -210,104 +186,96 @@ export function WorkspaceCommandPalette() {
       role="dialog"
       aria-modal="true"
       aria-label="Command Palette"
-      className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-28 px-4 bg-black/60 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-28 px-4 bg-[var(--overlay)] backdrop-blur-sm"
       onClick={() => setIsOpen(false)}
     >
       <div
-        className="relative w-full max-w-xl rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border)] shadow-[0_25px_70px_rgba(0,0,0,0.6)] overflow-hidden font-sans flex flex-col max-h-[75vh]"
+        className="relative w-full max-w-xl bg-[var(--bg-primary)] border border-[var(--border)] shadow-[var(--preview-shadow)] overflow-hidden flex flex-col max-h-[72vh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        {/* Search Header */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border)] bg-[var(--bg-primary)]/50">
-          <Search size={18} className="text-[var(--text-muted)] shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border)]">
+          <Search size={16} className="text-[var(--text-muted)] shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search workspace, notes, or quick actions..."
-            className="flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            placeholder="Jump to room, note, or action..."
+            className="flex-1 bg-transparent text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
           />
-          <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-[var(--bg-card)] border border-[var(--border)] text-[var(--text-muted)]">
+          <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[11px] font-mono border border-[var(--border)] text-[var(--text-muted)]">
             ESC
           </kbd>
           <button
             type="button"
             onClick={() => setIsOpen(false)}
+            aria-label="Close command palette"
             className="sm:hidden p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             <X size={16} />
           </button>
         </div>
 
-        {/* Action Items List */}
-        <div ref={listRef} className="overflow-y-auto p-2 space-y-1">
+        <div className="overflow-y-auto divide-y divide-[var(--border)]/50">
           {filteredItems.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[var(--text-muted)]">
-              No matching commands or notes found for "{query}".
+            <div className="py-12 text-center text-sm text-[var(--text-muted)]">
+              No results matching &ldquo;{query}&rdquo;.
             </div>
           ) : (
             filteredItems.map((item, index) => {
               const isSelected = index === selectedIndex;
-              const Icon = item.icon;
 
               return (
-                <div
+                <button
                   key={item.id}
+                  type="button"
                   onClick={() => item.onSelect()}
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${
+                  className={`w-full text-left flex items-center justify-between gap-4 px-4 py-3 transition-colors cursor-pointer border-l-2 ${
                     isSelected
-                      ? "bg-[var(--accent-cyan)]/15 text-[var(--text-primary)] border border-[var(--accent-cyan)]/30"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] border border-transparent"
+                      ? "bg-[var(--bg-secondary)] border-l-[var(--accent-lime)] text-[var(--text-primary)]"
+                      : "bg-transparent border-l-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]/60"
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`p-1.5 rounded-lg shrink-0 ${
-                        isSelected
-                          ? "bg-[var(--accent-cyan)]/25 text-[var(--accent-cyan)]"
-                          : "bg-[var(--bg-tertiary)] text-[var(--text-muted)]"
-                      }`}
-                    >
-                      <Icon size={16} />
-                    </div>
+                  <div className="min-w-0 flex items-center gap-3">
+                    {item.id === "act-new-note" && (
+                      <Plus size={14} className="text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                    )}
+                    {item.id === "act-theme" && (
+                      <SunMoon size={14} className="text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                    )}
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                      <div className="text-sm font-medium text-[var(--text-primary)] truncate">
                         {item.title}
                       </div>
                       {item.subtitle && (
-                        <div className="text-[11px] text-[var(--text-muted)] truncate">
+                        <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                           {item.subtitle}
                         </div>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    {item.badge && (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[var(--bg-card)] border border-[var(--border)] text-[var(--text-muted)]">
-                        {item.badge}
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {item.meta && (
+                      <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                        {item.meta}
                       </span>
                     )}
                     {isSelected && (
-                      <CornerDownLeft size={13} className="text-[var(--accent-cyan)]" />
+                      <CornerDownLeft size={13} className="text-[var(--text-primary)]" aria-hidden="true" />
                     )}
                   </div>
-                </div>
+                </button>
               );
             })
           )}
         </div>
 
-        {/* Footer info strip */}
-        <div className="px-4 py-2 border-t border-[var(--border)] bg-[var(--bg-primary)]/70 flex items-center justify-between text-[11px] text-[var(--text-muted)] font-mono">
-          <div className="flex items-center gap-3">
-            <span>↑↓ Navigate</span>
-            <span>↵ Select</span>
-          </div>
-          <span>BrainDrop Command Palette</span>
+        <div className="px-4 py-2 border-t border-[var(--border)] bg-[var(--bg-secondary)]/60 flex items-center justify-between text-[11px] text-[var(--text-muted)] font-mono">
+          <span>↑↓ navigate · ↵ open</span>
+          <span>BrainDrop Vault</span>
         </div>
       </div>
     </div>

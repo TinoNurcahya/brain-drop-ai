@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Brain, Menu, X, Search, ArrowUpRight } from "lucide-react";
+import { Menu, X, Search } from "lucide-react";
 import { initAppCheck } from "@/lib/firebase";
 import { ThemeToggle } from "./ThemeProvider";
 
@@ -11,7 +11,7 @@ const workspaceLinks = [
   { href: "/capture", label: "Capture" },
   { href: "/notes", label: "Notes" },
   { href: "/graph", label: "Graph" },
-  { href: "/flashcards", label: "Cards" },
+  { href: "/flashcards", label: "Flashcards" },
   { href: "/dashboard", label: "Dashboard" },
 ];
 
@@ -24,6 +24,7 @@ export function Navbar() {
   useEffect(() => {
     initAppCheck();
   }, []);
+
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -49,14 +50,14 @@ export function Navbar() {
 
   useEffect(() => {
     const onScroll = () => {
-      setScrolled(window.scrollY > 60);
+      setScrolled(window.scrollY > 24);
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Canonical landing page ("/") renders its own editorial LandingHeader
+  // Canonical landing page ("/") renders its own editorial WaltonHud
   if (pathname === "/") return null;
 
   const headerClass = ["site-header", scrolled ? "scrolled" : ""]
@@ -68,16 +69,19 @@ export function Navbar() {
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
-      <nav className="site-nav" aria-label="Main navigation">
+      <nav className="site-nav" aria-label="Workspace navigation">
         <Link href="/" className="brand" aria-label="BrainDrop home">
-          <span className="brand-symbol">
-            <Brain size={21} />
+          <span className="brand-mark" aria-hidden="true">
+            <span className="brand-mark-letter">B</span>
+            <span className="brand-mark-bars">
+              <i />
+              <i />
+              <i />
+            </span>
           </span>
-          <span>
-            braindrop
-            <span className="brand-ai"> / ai</span>
-          </span>
+          <span className="brand-name">BrainDrop</span>
         </Link>
+
         <div className="desktop-nav">
           {workspaceLinks.map((link) => (
             <Link
@@ -89,29 +93,25 @@ export function Navbar() {
             </Link>
           ))}
         </div>
+
         <div className="nav-actions">
           <button
             type="button"
             onClick={() =>
               window.dispatchEvent(new CustomEvent("open-command-palette"))
             }
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] transition-all cursor-pointer shadow-sm"
+            className="hidden sm:inline-flex items-center gap-2.5 h-[38px] px-3 border border-[var(--border)] bg-transparent text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
             title="Open Command Palette (Cmd+K)"
           >
-            <Search size={13} className="text-[var(--accent-cyan)]" />
-            <span className="font-sans text-[11px]">Search</span>
-            <kbd className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-[var(--bg-tertiary)] border border-[var(--border)] text-[var(--text-secondary)]">
+            <Search size={14} aria-hidden="true" />
+            <span>Search</span>
+            <kbd className="pl-1.5 text-[11px] font-mono text-[var(--text-muted)]">
               ⌘K
             </kbd>
           </button>
+
           <ThemeToggle />
-          <Link
-            href="/notes"
-            className="nav-workspace flex items-center gap-1.5 !bg-[var(--accent-cyan)]/15 !text-[var(--accent-cyan)] !border-[var(--accent-cyan)]/30 hover:!bg-[var(--accent-cyan)]/25 transition-all text-xs font-semibold py-1.5 px-3 sm:px-4"
-          >
-            <span>Open App</span>
-            <ArrowUpRight size={13} />
-          </Link>
+
           <button
             ref={menuButton}
             type="button"
@@ -121,9 +121,10 @@ export function Navbar() {
             aria-controls="mobile-navigation"
             onClick={() => setOpen(!open)}
           >
-            {open ? <X size={21} /> : <Menu size={21} />}
+            {open ? <X size={19} /> : <Menu size={19} />}
           </button>
         </div>
+
         {open && (
           <div className="mobile-nav" id="mobile-navigation">
             {workspaceLinks.map((link) => (
@@ -136,9 +137,6 @@ export function Navbar() {
                 {link.label}
               </Link>
             ))}
-            <Link href="/notes" onClick={() => setOpen(false)}>
-              Open workspace
-            </Link>
           </div>
         )}
       </nav>

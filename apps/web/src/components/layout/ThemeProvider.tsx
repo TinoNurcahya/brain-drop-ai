@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { flushSync } from "react-dom";
 import { Toaster } from "sonner";
 import { Moon, Sun } from "lucide-react";
+import { runVenomThemeTransition } from "@/lib/venom-theme-transition";
 
 type Theme = "light" | "dark";
 type Origin = { x: number; y: number };
@@ -15,7 +16,7 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 // Runs before the first paint; defaults to Light Theme (Archival Monograph) when no manual preference is stored.
-export const themeInitScript = `(function(){var t;try{t=localStorage.getItem('braindrop-theme')}catch(e){}if(t!=='light'&&t!=='dark')t='light';var r=document.documentElement;r.dataset.theme=t;r.classList.toggle('dark',t==='dark');r.style.colorScheme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='dark'?'#112736':'#FBF9F5'})()`;
+export const themeInitScript = `(function(){var t;try{t=localStorage.getItem('braindrop-theme')}catch(e){}if(t!=='light'&&t!=='dark')t='light';var r=document.documentElement;r.dataset.theme=t;r.classList.toggle('dark',t==='dark');r.style.colorScheme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='dark'?'#12110E':'#FFFCF8'})()`;
 
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
@@ -67,15 +68,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    if (
-      motionQuery.matches ||
-      document.hidden ||
-      typeof document.startViewTransition !== "function" ||
-      typeof root.animate !== "function" ||
-      typeof KeyframeEffect === "undefined" ||
-      !("pseudoElement" in KeyframeEffect.prototype) ||
-      !CSS.supports("selector(::view-transition-new(root))")
-    ) {
+    if (motionQuery.matches || document.hidden) {
       commit();
       return;
     }
@@ -97,78 +90,50 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     x = Math.max(0, Math.min(window.innerWidth, x));
     y = Math.max(0, Math.min(window.innerHeight, y));
-    const radius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))) + 1;
 
-    let transition: ViewTransition | undefined;
-    let animation: Animation | undefined;
-    let cancelled = false;
     let cleaned = false;
+    let cancelVenom: (() => void) | null = null;
 
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
-      animation?.cancel();
-      window.removeEventListener("resize", cancel);
-      window.visualViewport?.removeEventListener("resize", cancel);
+      window.removeEventListener("resize", onAbort);
+      window.visualViewport?.removeEventListener("resize", onAbort);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       motionQuery.removeEventListener("change", onMotionChange);
-      root.removeAttribute("data-theme-transition");
       transitioning.current = false;
-      // Post-transition updates without interrupting the 60fps frame loop
       root.style.colorScheme = next;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#112736" : "#FBF9F5");
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", next === "dark" ? "#12110E" : "#FFFCF8");
     };
 
-    const cancel = () => {
+    const onAbort = () => {
       if (cleaned) return;
-      cancelled = true;
-      commit();
-      transition?.skipTransition();
-      animation?.cancel();
+      cancelVenom?.();
       cleanup();
     };
 
     const onVisibilityChange = () => {
-      if (document.hidden) cancel();
+      if (document.hidden) onAbort();
     };
     const onMotionChange = () => {
-      if (motionQuery.matches) cancel();
+      if (motionQuery.matches) onAbort();
     };
 
     transitioning.current = true;
-    root.setAttribute("data-theme-transition", "iris");
-    window.addEventListener("resize", cancel);
-    window.visualViewport?.addEventListener("resize", cancel);
+    window.addEventListener("resize", onAbort);
+    window.visualViewport?.addEventListener("resize", onAbort);
     document.addEventListener("visibilitychange", onVisibilityChange);
     motionQuery.addEventListener("change", onMotionChange);
 
-    try {
-      transition = document.startViewTransition(() => {
-        if (!cancelled) commit();
-      });
-      void transition.finished.then(cleanup, cancel);
-      void transition.ready
-        .then(() => {
-          if (cancelled || cleaned) return;
-          animation = root.animate(
-            {
-              clipPath: [
-                `circle(0px at ${x}px ${y}px)`,
-                `circle(${radius}px at ${x}px ${y}px)`,
-              ],
-            },
-            {
-              duration: 500,
-              easing: "cubic-bezier(.4,0,.2,1)",
-              pseudoElement: "::view-transition-new(root)",
-            }
-          );
-          void animation.finished.catch(cancel);
-        })
-        .catch(cancel);
-    } catch {
-      cancel();
-    }
+    cancelVenom = runVenomThemeTransition({
+      x,
+      y,
+      nextTheme: next,
+      commit,
+      onComplete: cleanup,
+    });
   }, []);
 
   return <ThemeContext.Provider value={{ theme, resolvedTheme: theme, toggleTheme }}>

@@ -1,19 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Sparkles,
-  X,
-  FileText,
-  Copy,
-  Check,
-  Download,
-  ArrowRight,
-  Layers,
-  BookOpen,
-  CheckCircle2,
-  Cpu,
-} from "lucide-react";
+import { X, Copy, Check, ArrowRight, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { NoteStoreItem, useNotesStore } from "@/stores/notes-store";
 import { NaturalTypewriter } from "@/components/ui/NaturalTypewriter";
@@ -23,6 +11,24 @@ interface SynthesisStudioModalProps {
   onClose: () => void;
   selectedNotes: NoteStoreItem[];
 }
+
+const MODES = [
+  {
+    id: "comprehensive" as const,
+    label: "Comprehensive Brief",
+    desc: "Executive synthesis connecting core arguments across selected notes.",
+  },
+  {
+    id: "comparative" as const,
+    label: "Comparative Analysis",
+    desc: "Contrasts perspectives, trade-offs, and tensions between sources.",
+  },
+  {
+    id: "actionable" as const,
+    label: "Actionable Roadmap",
+    desc: "Distills concrete next steps and a prioritized execution checklist.",
+  },
+];
 
 export function SynthesisStudioModal({
   isOpen,
@@ -69,7 +75,7 @@ export function SynthesisStudioModal({
       });
 
       if (!res.ok) {
-        throw new Error("Gagal mengompilasi sintesis multi-catatan.");
+        throw new Error("Could not compile multi-note synthesis.");
       }
 
       const data = await res.json();
@@ -82,11 +88,11 @@ export function SynthesisStudioModal({
         latencyMs: data.latencyMs,
       });
 
-      toast.success("Executive Research Brief berhasil dihasilkan!", {
-        description: `Disintesis dari ${selectedNotes.length} catatan via ${data.source} (${data.latencyMs}ms).`,
+      toast.success("Research brief generated", {
+        description: `Synthesized ${selectedNotes.length} notes via ${data.source} (${data.latencyMs}ms).`,
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Sintesis gagal.";
+      const msg = err instanceof Error ? err.message : "Synthesis failed.";
       toast.error(msg);
     } finally {
       setIsSynthesizing(false);
@@ -114,8 +120,8 @@ export function SynthesisStudioModal({
     });
 
     setActiveNoteId(newNote.id);
-    toast.success("Brief tersimpan ke vault catatan!", {
-      description: `Otomatis terhubung ke ${selectedNotes.length} catatan sumber di Knowledge Graph.`,
+    toast.success("Brief saved to vault", {
+      description: `Linked to ${selectedNotes.length} source notes in Knowledge Graph.`,
     });
     onClose();
   };
@@ -124,165 +130,164 @@ export function SynthesisStudioModal({
     if (!synthesisResult) return;
     await navigator.clipboard.writeText(synthesisResult.markdown);
     setCopied(true);
-    toast.info("Markdown berhasil disalin ke clipboard!");
+    toast.info("Markdown copied");
     setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[var(--overlay)] backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border)] shadow-2xl overflow-hidden text-[var(--text-primary)]">
-        {/* Header Bar */}
-        <div className="px-6 py-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--bg-secondary)]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[image:var(--gradient-primary)] flex items-center justify-center text-white shadow-md shadow-cyan-500/25">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                <span>Multi-Note Research Synthesis Studio</span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-indigo-500/20 text-[var(--accent-violet)] border border-indigo-500/30">
-                  Firebase AI Logic
-                </span>
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Kompilasi dan temukan benang merah dari {selectedNotes.length} dokumen sekaligus
-              </p>
-            </div>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Multi-Note Synthesis Studio"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[var(--overlay)] backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-4xl max-h-[88vh] flex flex-col bg-[var(--bg-primary)] border border-[var(--border)] shadow-[var(--preview-shadow)] overflow-hidden text-[var(--text-primary)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-[var(--border)] flex items-start justify-between gap-4">
+          <div>
+            <h2 className="font-serif text-xl font-medium text-[var(--text-primary)]">
+              Multi-Note Synthesis
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+              Sanitized cloud synthesis across {selectedNotes.length} selected notes via Firebase AI Logic.
+            </p>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors"
+            aria-label="Close synthesis modal"
+            className="p-1.5 border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Modal Body */}
+        {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Selected Notes Bar */}
+          {/* Selected Source Notes */}
           <div className="space-y-2">
-            <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider font-mono">
-              Dokumen Terpilih ({selectedNotes.length})
-            </span>
+            <h3 className="text-sm font-medium text-[var(--text-primary)]">
+              Selected sources ({selectedNotes.length})
+            </h3>
             <div className="flex flex-wrap gap-2">
               {selectedNotes.map((note, idx) => (
-                <div
+                <span
                   key={note.id}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border)] text-xs text-[var(--text-primary)] max-w-[280px]"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 bg-[var(--bg-secondary)] border border-[var(--border)] text-xs text-[var(--text-primary)] max-w-[280px]"
                 >
-                  <FileText className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
-                  <span className="truncate font-medium">
-                    [{idx + 1}] {note.title || "Untitled Note"}
+                  <span className="font-mono text-[var(--text-muted)]">
+                    0{idx + 1}
                   </span>
-                </div>
+                  <span className="truncate">{note.title || "Untitled Note"}</span>
+                </span>
               ))}
             </div>
           </div>
 
-          {/* Mode Selector Tabs */}
-          <div className="space-y-2">
-            <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider font-mono">
-              Sudut Pandang Sintesis
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                {
-                  id: "comprehensive",
-                  label: "Comprehensive Brief",
-                  desc: "Rangkuman eksekutif lengkap dengan konvergensi tema utama",
-                },
-                {
-                  id: "comparative",
-                  label: "Comparative Analysis",
-                  desc: "Analisis komparatif, pro-kontra, dan resolusi kontradiksi",
-                },
-                {
-                  id: "actionable",
-                  label: "Actionable Roadmap",
-                  desc: "Ekstraksi langkah aksi praktis dan checklist implementasi",
-                },
-              ].map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => setSynthesisMode(m.id as any)}
-                  className={`p-3 rounded-2xl border text-left transition-all ${
-                    synthesisMode === m.id
-                      ? "bg-cyan-500/10 border-cyan-400/50 shadow-sm shadow-cyan-500/20 text-[var(--text-primary)]"
-                      : "bg-[var(--bg-secondary)] border-[var(--border)] hover:border-[var(--border)] text-[var(--text-secondary)]"
-                  }`}
-                >
-                  <div className="text-xs font-bold text-[var(--text-primary)] mb-1 flex items-center justify-between">
-                    <span>{m.label}</span>
-                    {synthesisMode === m.id && (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+          {/* Synthesis Perspective */}
+          <div className="space-y-2.5">
+            <h3 className="text-sm font-medium text-[var(--text-primary)]">
+              Synthesis perspective
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 border border-[var(--border)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
+              {MODES.map((m) => {
+                const active = synthesisMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setSynthesisMode(m.id)}
+                    className={`p-4 text-left transition-colors cursor-pointer relative ${
+                      active
+                        ? "bg-[var(--bg-secondary)] text-[var(--text-primary)]"
+                        : "bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]/50"
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        className="absolute inset-x-0 top-0 h-[2px] bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]"
+                        aria-hidden="true"
+                      />
                     )}
-                  </div>
-                  <p className="text-[11px] text-[var(--text-secondary)] leading-snug">{m.desc}</p>
-                </button>
-              ))}
+                    <div className="font-serif text-base font-medium text-[var(--text-primary)] mb-1">
+                      {m.label}
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {m.desc}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Generate Button (if not generated yet) */}
+          {/* Generate Action */}
           {!synthesisResult && (
-            <div className="pt-2 flex justify-center">
+            <div className="pt-2 flex justify-start">
               <button
+                type="button"
                 onClick={handleGenerateSynthesis}
                 disabled={isSynthesizing}
-                className="px-8 py-3.5 rounded-full bg-[image:var(--gradient-primary)] text-white font-semibold text-xs hover:opacity-95 shadow-lg shadow-cyan-500/25 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="h-10 px-6 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-45"
               >
-                <Sparkles className="w-4 h-4 text-[var(--accent-cyan)]" />
                 <span>
                   {isSynthesizing
-                    ? "Menganalisis & Menyusun Sintesis..."
-                    : `Sintesis ${selectedNotes.length} Catatan (Gemini 3.8 Flash)`}
+                    ? "Synthesizing sanitized notes..."
+                    : `Synthesize ${selectedNotes.length} Notes`}
                 </span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           )}
 
-          {/* Generated Result Preview */}
+          {/* Output Preview */}
           {synthesisResult && (
-            <div className="space-y-4 pt-2 border-t border-[var(--border)] animate-in fade-in duration-300">
-              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="font-mono text-[var(--accent-emerald)] font-bold">
-                    {synthesisResult.source}
-                  </span>
-                  <span>•</span>
-                  <span>Latency: {synthesisResult.latencyMs}ms</span>
-                </div>
+            <div className="space-y-4 pt-5 border-t border-[var(--border)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="font-mono text-[var(--text-secondary)]">
+                  {synthesisResult.source} · {synthesisResult.latencyMs}ms
+                </span>
 
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={handleCopyMarkdown}
-                    className="px-3 py-1 rounded-lg bg-[var(--bg-tertiary)] hover:bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs flex items-center gap-1.5 transition-colors"
+                    className="h-8 px-3 border border-[var(--border)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-[var(--accent-emerald)]" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copied ? "Tersalin" : "Salin MD"}</span>
+                    {copied ? (
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>{copied ? "Copied" : "Copy Markdown"}</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={handleGenerateSynthesis}
                     disabled={isSynthesizing}
-                    className="px-3 py-1 rounded-lg bg-[var(--bg-tertiary)] hover:bg-[var(--bg-tertiary)] border border-[var(--border)] text-xs flex items-center gap-1.5 transition-colors"
+                    className="h-8 px-3 border border-[var(--border)] hover:border-[var(--border-hover)] text-xs text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${isSynthesizing ? "animate-spin" : ""}`}
+                      aria-hidden="true"
+                    />
                     <span>Regenerate</span>
                   </button>
                 </div>
               </div>
 
-              {/* Key Insights Pills */}
               {synthesisResult.keyInsights.length > 0 && (
-                <div className="p-4 rounded-2xl bg-cyan-500/5 border border-cyan-500/20 space-y-2">
-                  <div className="text-xs font-bold text-[var(--accent-cyan)] flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Key Executive Takeaways</span>
-                  </div>
-                  <ul className="text-xs space-y-1.5 text-[var(--text-secondary)] pl-4 list-disc">
+                <div className="p-4 bg-[var(--bg-secondary)] border-l-2 border-l-[var(--accent-lime)] space-y-2">
+                  <h4 className="text-sm font-medium text-[var(--text-primary)]">
+                    Key takeaways
+                  </h4>
+                  <ul className="text-sm space-y-1.5 text-[var(--text-secondary)] pl-4 list-disc">
                     {synthesisResult.keyInsights.map((insight, i) => (
                       <li key={i} className="leading-relaxed">
                         {insight}
@@ -292,30 +297,34 @@ export function SynthesisStudioModal({
                 </div>
               )}
 
-              {/* Markdown Content Box */}
-              <div className="p-5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border)] max-h-[340px] overflow-y-auto space-y-3 font-mono text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap selection:bg-cyan-500/30">
-                <NaturalTypewriter text={synthesisResult.markdown} speedMultiplier={2.2} />
+              <div className="p-5 bg-[var(--bg-secondary)]/60 border border-[var(--border)] max-h-[340px] overflow-y-auto font-mono text-xs text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">
+                <NaturalTypewriter
+                  text={synthesisResult.markdown}
+                  speedMultiplier={2.2}
+                />
               </div>
             </div>
           )}
         </div>
 
-        {/* Footer Actions */}
-        <div className="px-6 py-4 border-t border-[var(--border)] flex items-center justify-between bg-[var(--bg-secondary)]">
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-[var(--border)] flex items-center justify-between gap-4">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors"
+            className="h-9 px-4 border border-[var(--border)] hover:border-[var(--border-hover)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
-            Batal
+            Cancel
           </button>
 
           {synthesisResult && (
             <button
+              type="button"
               onClick={handleSaveToVault}
-              className="px-6 py-2.5 rounded-full bg-[image:var(--gradient-primary)] text-white font-semibold text-xs hover:opacity-95 shadow-md shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
-              <span>💾 Simpan Sebagai Catatan Vault Baru</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Save as New Note</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </div>
