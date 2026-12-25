@@ -41,6 +41,18 @@ export default function NotesPage() {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isAiPanelOpen, setIsAiPanelOpen] = useState(true);
+
+  // Collapse vault sidebar automatically on narrow mobile viewports (mount + resize)
+  useEffect(() => {
+    const syncViewport = () => {
+      if (window.innerWidth < 768) {
+        setIsSidebarOpen(false);
+      }
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -228,10 +240,19 @@ ${noteToAnalyze.content.slice(0, 1500)}`;
     : 0;
 
   return (
-    <div className="-mt-4 sm:-mt-8 flex h-[calc(100vh-4rem)] overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      {/* LEFT PANEL: Editorial Vault Index */}
+    <div className="-mt-4 sm:-mt-8 flex h-[calc(100vh-4rem)] overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)] relative">
+      {/* Mobile Drawer Backdrop */}
       {isSidebarOpen && (
-        <aside className="w-72 lg:w-80 border-r border-[var(--border)] bg-[var(--bg-secondary)]/45 flex flex-col shrink-0 relative">
+        <div
+          className="fixed inset-0 top-16 z-20 bg-[var(--overlay)] md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* LEFT PANEL: Editorial Vault Index (Overlay drawer on < md, docked column on md+) */}
+      {isSidebarOpen && (
+        <aside className="fixed md:relative inset-y-0 left-0 top-16 md:top-0 z-30 w-72 lg:w-80 border-r border-[var(--border)] bg-[var(--bg-primary)] md:bg-[var(--bg-secondary)]/45 flex flex-col shrink-0 shadow-[var(--preview-shadow)] md:shadow-none">
           {/* Search & Primary Actions */}
           <div className="p-4 border-b border-[var(--border)] space-y-3">
             <div className="relative">
@@ -337,6 +358,9 @@ ${noteToAnalyze.content.slice(0, 1500)}`;
                         toggleSelectNote(note.id);
                       } else {
                         setActiveNoteId(note.id);
+                        if (typeof window !== "undefined" && window.innerWidth < 768) {
+                          setIsSidebarOpen(false);
+                        }
                       }
                     }}
                     className={`px-4 py-3.5 cursor-pointer transition-colors group relative border-l-2 ${

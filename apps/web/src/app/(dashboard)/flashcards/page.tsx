@@ -320,10 +320,10 @@ export default function FlashcardsPage() {
                 />
               )}
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-mono text-xs text-[var(--text-muted)]">
+                <span className="font-mono text-xs text-[var(--text-muted)] whitespace-nowrap">
                   {b.label}
                 </span>
-                <span className="text-xs text-[var(--text-secondary)]">
+                <span className="text-[11px] sm:text-xs text-[var(--text-secondary)] whitespace-nowrap">
                   {b.cadence}
                 </span>
               </div>

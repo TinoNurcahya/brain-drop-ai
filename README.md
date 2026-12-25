@@ -11,15 +11,67 @@ BrainDrop AI is a privacy-first knowledge capture and research assistant built w
 
 ---
 
-## 📸 Product Showcase & Dual-Theme Preview
+## 📸 Product Showcase & Responsive Preview
 
-BrainDrop AI adopts a disciplined **60–30–10 editorial theme system** spanning **Parchment Light (`#FFFCF8`)** and **Obsidian Dark (`#12110E`)** with Electric Acid-Lime (`#E7E72B`) interaction accents, connected via a live **Symbiote Tendril-Web ViewTransition** inside [`./docs/screenshot/`](./docs/screenshot/).
+All 6 application routes are captured across **Desktop (`1440×900`)** and **Responsive Mobile (`390×844`)** viewports in both **Light Mode (`Parchment #FFFCF8`)** and **Dark Mode (`Obsidian #12110E`)** inside [`./docs/screenshot/`](./docs/screenshot/).
 
-### Dual-Theme Live Transition — Obsidian Dark ↔ Parchment Light (`/notes`)
+### 1. Live Dual-Theme Transition — Obsidian Dark ↔ Parchment Light (`/notes`)
 
-| Obsidian Dark (`#12110E`) ↔ Parchment Light (`#FFFCF8`) — Live Tendril-Web Mask Transition |
+| Obsidian Dark (`#12110E`) ↔ Parchment Light (`#FFFCF8`) — Live Symbiote Tendril-Web Mask Transition |
 | :---: |
 | ![BrainDrop Dual-Theme Live Transition](./docs/screenshot/theme-transition-venom.png) |
+
+### 2. Editorial Scrollytelling Landing (`/`)
+
+| Desktop (`1440×900`) | Mobile (`390×844`) |
+| :---: | :---: |
+| ![Landing Desktop](./docs/screenshot/landing-hero-desktop.png) | <img src="./docs/screenshot/landing-mobile.png" width="210" alt="Landing Mobile" /> |
+
+### 3. Manuscript Notes Workspace & Hybrid AI Inspector (`/notes`)
+
+| Desktop — Light Mode (`1440×900`) | Desktop — Dark Mode (`1440×900`) |
+| :---: | :---: |
+| ![Notes Desktop Light](./docs/screenshot/notes-desktop-light.png) | ![Notes Desktop Dark](./docs/screenshot/notes-desktop-dark.png) |
+
+| Mobile — Light (`390×844`) | Mobile — Dark (`390×844`) |
+| :---: | :---: |
+| <img src="./docs/screenshot/notes-mobile-light.png" width="210" alt="Notes Mobile Light" /> | <img src="./docs/screenshot/notes-mobile-dark.png" width="210" alt="Notes Mobile Dark" /> |
+
+### 4. Telemetry & Privacy Ledger (`/dashboard`)
+
+| Desktop — Light Mode (`1440×900`) | Desktop — Dark Mode (`1440×900`) |
+| :---: | :---: |
+| ![Dashboard Desktop Light](./docs/screenshot/dashboard-desktop-light.png) | ![Dashboard Desktop Dark](./docs/screenshot/dashboard-desktop-dark.png) |
+
+| Mobile — Light (`390×844`) | Mobile — Dark (`390×844`) |
+| :---: | :---: |
+| <img src="./docs/screenshot/dashboard-mobile-light.png" width="210" alt="Dashboard Mobile Light" /> | <img src="./docs/screenshot/dashboard-mobile-dark.png" width="210" alt="Dashboard Mobile Dark" /> |
+
+### 5. The Clipper Desk & Constellation Graph (`/capture`, `/graph`)
+
+| The Clipper Desk (`/capture`) — Light | The Clipper Desk (`/capture`) — Dark |
+| :---: | :---: |
+| ![Capture Desktop Light](./docs/screenshot/capture-desktop-light.png) | ![Capture Desktop Dark](./docs/screenshot/capture-desktop-dark.png) |
+
+| Constellation Graph (`/graph`) — Light | Constellation Graph (`/graph`) — Dark |
+| :---: | :---: |
+| ![Graph Desktop Light](./docs/screenshot/graph-desktop-light.png) | ![Graph Desktop Dark](./docs/screenshot/graph-desktop-dark.png) |
+
+| Capture — Mobile (Light) | Capture — Mobile (Dark) | Graph — Mobile (Light) | Graph — Mobile (Dark) |
+| :---: | :---: | :---: | :---: |
+| <img src="./docs/screenshot/capture-mobile-light.png" width="210" alt="Capture Mobile Light" /> | <img src="./docs/screenshot/capture-mobile-dark.png" width="210" alt="Capture Mobile Dark" /> | <img src="./docs/screenshot/graph-mobile-light.png" width="210" alt="Graph Mobile Light" /> | <img src="./docs/screenshot/graph-mobile-dark.png" width="210" alt="Graph Mobile Dark" /> |
+
+### 6. The Leitner Recall Deck (`/flashcards`)
+
+| Desktop — Light Mode (`1440×900`) | Desktop — Dark Mode (`1440×900`) |
+| :---: | :---: |
+| ![Flashcards Desktop Light](./docs/screenshot/flashcards-desktop-light.png) | ![Flashcards Desktop Dark](./docs/screenshot/flashcards-desktop-dark.png) |
+
+| Mobile — Light (`390×844`) | Mobile — Dark (`390×844`) |
+| :---: | :---: |
+| <img src="./docs/screenshot/flashcards-mobile-light.png" width="210" alt="Flashcards Mobile Light" /> | <img src="./docs/screenshot/flashcards-mobile-dark.png" width="210" alt="Flashcards Mobile Dark" /> |
+
+> 📂 **Full 23-Screenshot Archive**: Browse all routes (`/`, `/notes`, `/dashboard`, `/capture`, `/graph`, `/flashcards`) across Desktop & Mobile in Light & Dark Mode inside [`./docs/screenshot/`](./docs/screenshot/).
 
 ---
 

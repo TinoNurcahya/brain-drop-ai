@@ -448,7 +448,7 @@ ${scrapedData.excerpt}
         >
           {/* Editorial Underline Mode Tabs */}
           <div
-            className="flex items-center gap-6 sm:gap-8 border-b border-[var(--border)] overflow-x-auto"
+            className="flex items-center gap-4 sm:gap-8 border-b border-[var(--border)] overflow-x-auto"
             role="tablist"
             aria-label="Capture input modes"
           >
@@ -461,14 +461,14 @@ ${scrapedData.excerpt}
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative pb-3 inline-flex items-baseline gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`relative pb-3 inline-flex items-baseline gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer transition-colors ${
                     active
                       ? "text-[var(--text-primary)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  <span className="font-mono text-xs">{tab.index}</span>
-                  <span className="font-serif text-lg sm:text-xl font-normal">
+                  <span className="font-mono text-[11px] sm:text-xs">{tab.index}</span>
+                  <span className="font-serif text-base sm:text-xl font-normal">
                     {tab.label}
                   </span>
                   {active && (
