@@ -148,17 +148,16 @@ export interface WaltonCopy {
   };
   hybrid: {
     index: string;
-    lead: string;
+    leadPre: string;
+    leadItalic: string;
+    leadPost: string;
     pillars: [ObsidianPillar, ObsidianPillar, ObsidianPillar];
     cta: string;
-    filmCaptions: [string, string, string, string];
+    filmAlts: [string, string, string];
     privacyHeading: string;
-    privacySub: string;
     beforeLabel: string;
     afterLabel: string;
     textareaLabel: string;
-    maskedSuffix: string;
-    clearLabel: string;
     presets: RedactionPreset[];
   };
   manifesto: {
@@ -342,8 +341,8 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
       headingItalic: "five-room",
       headingPost: " vault.",
       sub: "Test every live instrument directly below, or switch to inspect its physical atelier study.",
-      liveMode: "Live Instrument",
-      studyMode: "Atelier Study",
+      liveMode: "Live",
+      studyMode: "Study",
       expandLabel: "Expand",
       closeLabel: "Close",
       prevLabel: "Previous room",
@@ -448,7 +447,9 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
     },
     hybrid: {
       index: "[ 06 ]",
-      lead: "We combine local WebGPU speed with sanitized cloud synthesis so your vault stays sovereign. Our hybrid router guarantees:",
+      leadPre: "Local silicon first, ",
+      leadItalic: "sanitized",
+      leadPost: " cloud only on demand.",
       pillars: [
         {
           title: "Local by default",
@@ -464,20 +465,15 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
         },
       ],
       cta: "Launch Workspace",
-      filmCaptions: [
-        "01 · Local IndexedDB provenance",
-        "02 · Calm Tiptap manuscript",
-        "03 · 60 fps in-memory topology",
-        "04 · Hybrid local-cloud split",
+      filmAlts: [
+        "Optical loupe resting on local archival notes",
+        "Optical prism splitting local and sanitized cloud paths",
+        "Spatial constellation nodes linked in browser memory",
       ],
       privacyHeading: "Test the local redaction gate live.",
-      privacySub:
-        "Edit any text below. Sensitive fields are replaced instantaneously inside your browser before Gemini 3.8 Flash ever sees the payload.",
       beforeLabel: "Raw draft in browser",
       afterLabel: "Sanitized payload for cloud",
       textareaLabel: "Draft text to sanitize locally",
-      maskedSuffix: "fields masked · < 2 ms",
-      clearLabel: "0 fields masked · clean",
       presets: [
         {
           id: "contact",
@@ -701,8 +697,8 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
       headingItalic: "lima ruang",
       headingPost: " secara langsung.",
       sub: "Uji setiap instrumen interaktif di bawah ini, atau beralih melihat studi material atelier-nya.",
-      liveMode: "Instrumen Live",
-      studyMode: "Studi Atelier",
+      liveMode: "Live",
+      studyMode: "Studi",
       expandLabel: "Perluas",
       closeLabel: "Tutup",
       prevLabel: "Ruang sebelumnya",
@@ -807,7 +803,9 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
     },
     hybrid: {
       index: "[ 06 ]",
-      lead: "Kami memadukan kecepatan WebGPU lokal dengan sintesis cloud tersensor agar vault-mu tetap berdaulat. Router hibrida kami menjamin:",
+      leadPre: "Silikon lokal utama, ",
+      leadItalic: "cloud tersaring",
+      leadPost: " hanya saat diminta.",
       pillars: [
         {
           title: "Lokal sejak awal",
@@ -823,20 +821,15 @@ export const WALTON_COPY: Record<Locale, WaltonCopy> = {
         },
       ],
       cta: "Buka Workspace",
-      filmCaptions: [
-        "01 · Jejak sumber IndexedDB lokal",
-        "02 · Manuskrip Tiptap tenang",
-        "03 · Topologi memori 60 fps",
-        "04 · Pembagian hibrida lokal-cloud",
+      filmAlts: [
+        "Loupe optik di atas kertas catatan arsip lokal",
+        "Prisma optik pemisah jalur lokal dan cloud tersensor",
+        "Model simpul konstelasi dalam memori browser",
       ],
       privacyHeading: "Uji gerbang penyensoran lokal sekarang.",
-      privacySub:
-        "Ubah teks apa pun di bawah ini. Data sensitif diganti seketika di dalam browsermu sebelum Gemini 3.8 Flash menerima muatannya.",
       beforeLabel: "Draf asli di browser",
       afterLabel: "Muatan tersensor ke cloud",
       textareaLabel: "Teks draf untuk disensor secara lokal",
-      maskedSuffix: "bidang disensor · < 2 ms",
-      clearLabel: "0 bidang disensor · bersih",
       presets: [
         {
           id: "contact",

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, ArrowUp, Maximize2, Minus, Plus, Share2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Minus, Plus, Share2, X } from "lucide-react";
 import { sanitize } from "@braindrop/core";
 import { useLocale } from "@/components/layout/LocaleProvider";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
@@ -12,7 +13,7 @@ import { scrollToTarget, scrollToY } from "@/lib/smooth-scroll";
 import { WALTON_COPY } from "@/lib/landing-walton-copy";
 import type { VaultRoomItem } from "@/lib/landing-walton-copy";
 import { CarveText } from "./CarveText";
-import { ConjoinedLink } from "./ConjoinedControl";
+import { ConjoinedLink, LiquidGooFilterDef } from "./ConjoinedControl";
 import {
   PortalSchematicDiagram,
   SplitPortraitDiagram,
@@ -152,6 +153,15 @@ const CH4_TRAIL = [
   { kind: "photo", src: "/images/preview-dashboard.jpg", x: 91, y: 87, w: "clamp(82px, 8.2vw, 122px)", ratio: "4 / 3", dir: 1 },
 ] as const;
 
+const FOOTER_PLATES = [
+  { key: "default", href: "/notes", src: "/images/hybrid-overview.jpg", alt: "Optical prism and drafting straightedge" },
+  { key: "/capture", href: "/capture", src: "/images/preview-capture.jpg", alt: "Capture studio plate" },
+  { key: "/notes", href: "/notes", src: "/images/preview-notes.jpg", alt: "Notes manuscript studio plate" },
+  { key: "/graph", href: "/graph", src: "/images/preview-graph.jpg", alt: "Knowledge graph spatial studio plate" },
+  { key: "/flashcards", href: "/flashcards", src: "/images/preview-flashcards.jpg", alt: "Flashcards linen tray studio plate" },
+  { key: "/dashboard", href: "/dashboard", src: "/images/preview-dashboard.jpg", alt: "Dashboard telemetry studio plate" },
+] as const;
+
 export function ExperimentLanding() {
   useSmoothScroll();
   const { locale, toggleLocale } = useLocale();
@@ -161,6 +171,7 @@ export function ExperimentLanding() {
   const orbitalSecRef = useRef<HTMLDivElement>(null);
   const cinePortalRef = useRef<HTMLDivElement>(null);
   const splitSecRef = useRef<HTMLElement>(null);
+  const vaultPinRef = useRef<HTMLDivElement>(null);
   const curtainRef = useRef<HTMLDivElement>(null);
 
   // HUD & Hero state
@@ -182,8 +193,14 @@ export function ExperimentLanding() {
   const [draftByLocale, setDraftByLocale] = useState<Record<string, string>>({});
   const pillarRefs = useRef<(HTMLElement | null)[]>([]);
 
-  // Chapter [08] FAQ state
+  // Chapter [08] FAQ & Footer Atelier Plate state
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [footerPlateHref, setFooterPlateHref] = useState<string | null>(null);
+
+  const activeFooterPlate = useMemo(() => {
+    const key = footerPlateHref ?? "default";
+    return FOOTER_PLATES.find((p) => p.key === key) ?? FOOTER_PLATES[0];
+  }, [footerPlateHref]);
 
   const activeRoomIdx = useMemo(() => {
     const idx = c.vault.rooms.findIndex((r) => r.id === selectedRoomId);
@@ -904,7 +921,7 @@ export function ExperimentLanding() {
 
       // 4. Chapter [03] Pinned 3-Column Center Portrait:
       // - Entry clip-path expand (28% -> 0%) + lens zoom settle (1.14 -> 1.08) synced to Left Stat reveal
-      // - Stationary bottom-to-top split-wipe + 1px precision wipe hairline + subtle photo parallax + Right Stat reveal
+      // - Stationary bottom-to-top split-wipe + subtle photo parallax + Right Stat reveal
       const splitEl = splitSecRef.current;
       if (splitEl) {
         const splitFrame = splitEl.querySelector<HTMLElement>(".wf-split-frame");
@@ -914,7 +931,6 @@ export function ExperimentLanding() {
         const layer2 = splitEl.querySelector<HTMLElement>(".wf-split-layer.is-b");
         const img2 = layer2?.querySelector<HTMLElement>("img") ?? null;
         const diag2 = layer2?.querySelector<HTMLElement>(".wf-split-diagram") ?? null;
-        const wipeLine = splitEl.querySelector<HTMLElement>(".wf-split-wipe-line");
         const colLeft = splitEl.querySelector<HTMLElement>(".wf-split-col.is-left");
         const colRight = splitEl.querySelector<HTMLElement>(".wf-split-col.is-right");
 
@@ -941,7 +957,7 @@ export function ExperimentLanding() {
             diag1.style.setProperty("--draw", draw1.toFixed(3));
           }
 
-          // 0.42 -> 0.78: Stationary bottom-to-top split-wipe + 1px precision leading hairline
+          // 0.42 -> 0.78: Stationary bottom-to-top split-wipe
           const wipeP = easeInOutQuad(invLerp(0.42, 0.78, p));
           const wipeTopPct = (1 - wipeP) * 100;
           if (layer2) {
@@ -961,18 +977,6 @@ export function ExperimentLanding() {
           const draw2 = easeOutCubic(invLerp(0.54, 0.84, p));
           if (diag2) {
             diag2.style.setProperty("--draw", draw2.toFixed(3));
-          }
-
-          if (wipeLine && splitFrame) {
-            const lineAlpha =
-              easeOutCubic(invLerp(0.42, 0.46, p)) * (1 - easeOutCubic(invLerp(0.74, 0.78, p)));
-            const lineVis = lineAlpha > 0.01;
-            wipeLine.style.visibility = lineVis ? "visible" : "hidden";
-            if (lineVis) {
-              const lineY = (1 - wipeP) * splitFrame.offsetHeight;
-              wipeLine.style.opacity = lineAlpha.toFixed(3);
-              wipeLine.style.transform = `translate3d(0, ${lineY.toFixed(1)}px, 0)`;
-            }
           }
 
           // Left Stat glides up with portrait expand (0.14 -> 0.30), then dims gently during wipe (0.54 -> 0.72)
@@ -1073,18 +1077,153 @@ export function ExperimentLanding() {
           onUpdate: (self) => applyCh4Trail(self.progress),
         });
       }
+
+      // 6. Chapter [05] Pinned Horizontal Scroll Five-Room Showcase (right -> left track synced to Lenis)
+      const vaultPin = vaultPinRef.current;
+      if (vaultPin) {
+        const viewport = vaultPin.querySelector<HTMLElement>(".wf-vault-viewport");
+        const track = vaultPin.querySelector<HTMLElement>(".wf-vault-track");
+        const progressFill = vaultPin.querySelector<HTMLElement>(".wf-vault-progress-fill");
+        const panels = Array.from(vaultPin.querySelectorAll<HTMLElement>(".wf-vault-panel"));
+        const roomCount = Math.max(1, c.vault.rooms.length);
+        let lastRoomIdx = 0;
+
+        const applyVault = (p: number) => {
+          if (window.innerWidth < 960) {
+            if (track) track.style.transform = "";
+            panels.forEach((panel) => {
+              panel.style.opacity = "1";
+              panel.style.transform = "";
+              const dossier = panel.querySelector<HTMLElement>(".wf-vault-dossier");
+              if (dossier) dossier.style.transform = "";
+              const studyImg = panel.querySelector<HTMLElement>(".wf-study-img-btn img");
+              if (studyImg) studyImg.style.transform = "";
+            });
+            return;
+          }
+
+          const maxShift = Math.max(0, (track?.scrollWidth ?? 0) - (viewport?.clientWidth ?? 0));
+          if (track) {
+            track.style.transform = `translate3d(${(-maxShift * p).toFixed(1)}px, 0, 0)`;
+          }
+          if (progressFill) {
+            progressFill.style.transform = `scaleX(${Math.max(0.03, p).toFixed(4)})`;
+          }
+
+          const roomProgress = p * (roomCount - 1);
+          panels.forEach((panel, idx) => {
+            const signed = Math.max(-1, Math.min(1, roomProgress - idx));
+            const dist = Math.abs(signed);
+            const panelAlpha = 1 - 0.52 * dist;
+            const panelScale = 1 - 0.032 * dist;
+            panel.style.opacity = panelAlpha.toFixed(3);
+            panel.style.transform = `scale(${panelScale.toFixed(4)})`;
+
+            const dossier = panel.querySelector<HTMLElement>(".wf-vault-dossier");
+            if (dossier) {
+              dossier.style.transform = `translate3d(${(signed * -18).toFixed(1)}px, 0, 0)`;
+            }
+
+            const studyImg = panel.querySelector<HTMLElement>(".wf-study-img-btn img");
+            if (studyImg) {
+              studyImg.style.transform = `translate3d(${(signed * 3.8).toFixed(2)}%, 0, 0) scale(1.08)`;
+            }
+          });
+
+          const nextIdx = Math.min(roomCount - 1, Math.max(0, Math.round(roomProgress)));
+          if (nextIdx !== lastRoomIdx) {
+            lastRoomIdx = nextIdx;
+            const nextRoom = c.vault.rooms[nextIdx];
+            if (nextRoom) {
+              setSelectedRoomId(nextRoom.id);
+            }
+          }
+        };
+
+        applyVault(0);
+        ScrollTrigger.create({
+          trigger: vaultPin,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: true,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => applyVault(self.progress),
+        });
+      }
+
+      // 7. Chapter [06] Obsidian Filmstrip: 1-to-1 clip-path curtain reveal + smooth inner lens parallax
+      root.querySelectorAll<HTMLElement>(".wf-film-frame").forEach((frame) => {
+        const wrap = frame.querySelector<HTMLElement>(".wf-film-img-wrap");
+        const img = frame.querySelector<HTMLElement>("img");
+        let revealP = 0;
+        let parallaxP = 0;
+
+        const syncFrame = () => {
+          const insetTop = 22 * (1 - revealP);
+          if (wrap) {
+            wrap.style.clipPath =
+              insetTop <= 0.05
+                ? "inset(0% 0% 0% 0%)"
+                : `inset(${insetTop.toFixed(2)}% 0% 0% 0%)`;
+          }
+          if (img) {
+            const scale = 1.13 - 0.08 * revealP;
+            const driftY = -4.5 + 9.0 * parallaxP;
+            img.style.transform = `translate3d(0, ${driftY.toFixed(3)}%, 0) scale(${scale.toFixed(4)})`;
+          }
+        };
+
+        syncFrame();
+        ScrollTrigger.create({
+          trigger: frame,
+          start: "top 92%",
+          end: "top 34%",
+          scrub: true,
+          onUpdate: (self) => {
+            revealP = easeOutCubic(self.progress);
+            syncFrame();
+          },
+        });
+        ScrollTrigger.create({
+          trigger: frame,
+          start: "top bottom",
+          end: "bottom top",
+          scrub: true,
+          onUpdate: (self) => {
+            parallaxP = self.progress;
+            syncFrame();
+          },
+        });
+      });
     }, root);
 
     ScrollTrigger.refresh();
     return () => ctx.revert();
-  }, [locale]);
+  }, [locale, c.vault.rooms]);
 
   const jumpToChapter = (chapterId: string) => {
     scrollToTarget(`#${chapterId}`);
   };
 
+  const scrollToVaultRoom = (targetIdx: number) => {
+    const clamped = Math.min(c.vault.rooms.length - 1, Math.max(0, targetIdx));
+    const targetRoom = c.vault.rooms[clamped];
+    if (targetRoom) setSelectedRoomId(targetRoom.id);
+
+    const vaultPin = vaultPinRef.current;
+    if (vaultPin && window.innerWidth >= 960) {
+      const startY = vaultPin.getBoundingClientRect().top + window.scrollY;
+      const scrollable = Math.max(1, vaultPin.offsetHeight - window.innerHeight);
+      const frac = c.vault.rooms.length > 1 ? clamped / (c.vault.rooms.length - 1) : 0;
+      scrollToY(startY + frac * scrollable);
+      return;
+    }
+    scrollToTarget(`#wf-vault-room-${clamped}`);
+  };
+
   return (
     <div ref={rootRef} className="wf-page -mt-20 sm:-mt-24">
+      <LiquidGooFilterDef />
       <a className="wf-skip" href="#wf-content">
         {c.hud.skip}
       </a>
@@ -1494,8 +1633,6 @@ export function ExperimentLanding() {
                     <div className="wf-split-scrim" aria-hidden="true" />
                     <SplitPortraitDiagram variant="double" />
                   </div>
-
-                  <div className="wf-split-wipe-line" aria-hidden="true" />
                 </div>
 
                 {/* Column 3 (Right): Stat B (fades in as split-wipe crosses 50%) */}
@@ -1588,158 +1725,193 @@ export function ExperimentLanding() {
           </div>
         </section>
 
-        {/* CHAPTER 05 — INTERACTIVE FIVE-ROOM VAULT ATELIER */}
+        {/* CHAPTER 05 — PINNED HORIZONTAL SCROLL FIVE-ROOM VAULT SHOWCASE */}
         <section id="ch-vault" className="wf-vault-sec" aria-labelledby="wf-vault-h2">
-          <div className="wf-container">
+          <div className="wf-container wf-vault-intro">
             <div className="wf-sec-header">
               <span className="wf-coord">{c.vault.index}</span>
               <h2 id="wf-vault-h2" className="wf-serif-h2">
-                {c.vault.headingPre}
-                <em>{c.vault.headingItalic}</em>
-                {c.vault.headingPost}
+                <CarveText
+                  text={c.vault.headingPre.trim()}
+                  delayMs={40}
+                  stepMs={16}
+                  durationMs={700}
+                  slidePx={-36}
+                />{" "}
+                <em>
+                  <CarveText
+                    text={c.vault.headingItalic}
+                    delayMs={220}
+                    stepMs={18}
+                    durationMs={700}
+                    slidePx={-36}
+                  />
+                </em>
+                <CarveText
+                  text={c.vault.headingPost}
+                  delayMs={320}
+                  stepMs={16}
+                  durationMs={700}
+                  slidePx={-36}
+                />
               </h2>
-              <p className="wf-body-max">{c.vault.sub}</p>
             </div>
+          </div>
 
-            <div className="wf-room-tabs" role="tablist" aria-label="BrainDrop rooms">
-              {c.vault.rooms.map((rm) => {
-                const isSelected = rm.id === activeRoom.id;
-                return (
-                  <button
-                    key={rm.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    className={`wf-room-tab ${isSelected ? "is-active" : ""}`}
-                    onClick={() => setSelectedRoomId(rm.id)}
-                  >
-                    <span className="wf-mono">{rm.index}</span>
-                    <span>{rm.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+          <div ref={vaultPinRef} className="wf-vault-pin">
+            <div className="wf-vault-sticky">
+              {/* Top Clickable Index Rail + Live/Study Switch + 1px Horizontal Progress Line */}
+              <div className="wf-container wf-vault-rail-wrap">
+                <div className="wf-vault-rail-bar">
+                  <div className="wf-room-tabs" role="tablist" aria-label="BrainDrop rooms">
+                    {c.vault.rooms.map((rm, idx) => {
+                      const isSelected = rm.id === activeRoom.id;
+                      return (
+                        <button
+                          key={rm.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isSelected}
+                          className={`wf-room-tab ${isSelected ? "is-active" : ""}`}
+                          onClick={() => scrollToVaultRoom(idx)}
+                        >
+                          <span className="wf-mono">{rm.index}</span>
+                          <span>{rm.label}</span>
+                          {isSelected && (
+                            <motion.span
+                              layoutId="wf-room-underline"
+                              className="wf-tab-ink-line"
+                              transition={{ type: "spring", stiffness: 420, damping: 38 }}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-            <div className="wf-vault-workbench">
-              <div className="wf-vault-stage-col">
-                <div className="wf-vault-toolbar">
-                  <div className="wf-mode-pills" role="tablist" aria-label="Preview mode">
+                  <div className="wf-mode-tabs" role="tablist" aria-label="Preview mode">
                     <button
                       type="button"
                       role="tab"
                       aria-selected={vaultMode === "live"}
-                      className={`wf-mode-pill ${vaultMode === "live" ? "is-active" : ""}`}
+                      className={`wf-mode-tab ${vaultMode === "live" ? "is-active" : ""}`}
                       onClick={() => setVaultMode("live")}
                     >
-                      {c.vault.liveMode}
+                      <span>{c.vault.liveMode}</span>
+                      {vaultMode === "live" && (
+                        <motion.span
+                          layoutId="wf-mode-underline"
+                          className="wf-tab-ink-line"
+                          transition={{ type: "spring", stiffness: 440, damping: 38 }}
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
                     <button
                       type="button"
                       role="tab"
                       aria-selected={vaultMode === "study"}
-                      className={`wf-mode-pill ${vaultMode === "study" ? "is-active" : ""}`}
+                      className={`wf-mode-tab ${vaultMode === "study" ? "is-active" : ""}`}
                       onClick={() => setVaultMode("study")}
                     >
-                      {c.vault.studyMode}
+                      <span>{c.vault.studyMode}</span>
+                      {vaultMode === "study" && (
+                        <motion.span
+                          layoutId="wf-mode-underline"
+                          className="wf-tab-ink-line"
+                          transition={{ type: "spring", stiffness: 440, damping: 38 }}
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
                   </div>
-
-                  {vaultMode === "study" && (
-                    <button
-                      type="button"
-                      className="wf-expand-btn"
-                      onClick={() => setLightboxOpen(true)}
-                      aria-label={`${c.vault.expandLabel} ${activeRoom.title}`}
-                    >
-                      <Maximize2 size={13} aria-hidden="true" />
-                      <span>{c.vault.expandLabel}</span>
-                    </button>
-                  )}
                 </div>
 
-                {vaultMode === "live" ? (
-                  <VaultLivePreview roomId={activeRoom.id} locale={locale} />
-                ) : (
-                  <div className="wf-study-frame">
-                    <button
-                      type="button"
-                      className="wf-study-img-btn"
-                      onClick={() => setLightboxOpen(true)}
-                      aria-label={`${activeRoom.studyCaption} — ${c.vault.expandLabel}`}
-                    >
-                      <img
-                        src={activeRoom.imageSrc}
-                        alt={activeRoom.imageAlt}
-                        width={1200}
-                        height={800}
-                        decoding="async"
-                      />
-                    </button>
-                    <div className="wf-study-cap">
-                      <span className="wf-caption">{activeRoom.studyCaption}</span>
-                    </div>
-                  </div>
-                )}
+                <div className="wf-vault-progress-track" aria-hidden="true">
+                  <span className="wf-vault-progress-fill" />
+                </div>
               </div>
 
-              <div className="wf-vault-dossier">
-                <div className="wf-dossier-top">
-                  <span className="wf-mono">
-                    {activeRoom.index} / 0{c.vault.rooms.length}
-                  </span>
-                  <span className="wf-lime-chip">{activeRoom.tierLabel}</span>
-                </div>
-
-                <div className="wf-dossier-main">
-                  <h3 className="wf-serif-h3">{activeRoom.title}</h3>
-                  <span className="wf-mono wf-muted">{activeRoom.locationLine}</span>
-                  <p className="wf-dossier-body">{activeRoom.synopsis}</p>
-                </div>
-
-                <dl className="wf-dossier-specs">
-                  <div>
-                    <dt className="wf-caption">{activeRoom.specALabel}</dt>
-                    <dd>{activeRoom.specAValue}</dd>
-                  </div>
-                  <div>
-                    <dt className="wf-caption">{activeRoom.specBLabel}</dt>
-                    <dd>{activeRoom.specBValue}</dd>
-                  </div>
-                </dl>
-
-                <div className="wf-dossier-foot">
-                  <ConjoinedLink
-                    href={activeRoom.route}
-                    label={activeRoom.cta}
-                    variant="ink"
-                    size="sm"
-                  />
-
-                  <div className="wf-steppers">
-                    <button
-                      type="button"
-                      className="wf-step-btn"
-                      aria-label={c.vault.prevLabel}
-                      onClick={() => {
-                        const prev =
-                          (activeRoomIdx - 1 + c.vault.rooms.length) % c.vault.rooms.length;
-                        setSelectedRoomId(c.vault.rooms[prev].id);
-                      }}
+              {/* Horizontal Sliding Five-Room Track */}
+              <div className="wf-vault-viewport">
+                <div className="wf-vault-track">
+                  {c.vault.rooms.map((rm, idx) => (
+                    <article
+                      key={rm.id}
+                      id={`wf-vault-room-${idx}`}
+                      className="wf-vault-panel"
+                      aria-label={`${rm.index} ${rm.title}`}
                     >
-                      <ArrowLeft size={15} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="wf-step-btn"
-                      aria-label={c.vault.nextLabel}
-                      onClick={() => {
-                        const next = (activeRoomIdx + 1) % c.vault.rooms.length;
-                        setSelectedRoomId(c.vault.rooms[next].id);
-                      }}
-                    >
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </button>
-                  </div>
+                      <div className="wf-vault-workbench">
+                        <div className="wf-vault-stage-col">
+                          <AnimatePresence mode="wait" initial={false}>
+                            {vaultMode === "live" ? (
+                              <motion.div
+                                key="live"
+                                className="wf-stage-motion"
+                                initial={{ opacity: 0, y: 6 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -4 }}
+                                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                              >
+                                <VaultLivePreview
+                                  roomId={rm.id}
+                                  locale={locale}
+                                  isActive={rm.id === activeRoom.id}
+                                />
+                              </motion.div>
+                            ) : (
+                              <motion.div
+                                key="study"
+                                className="wf-stage-motion"
+                                initial={{ opacity: 0, scale: 1.02 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+                              >
+                                <div className="wf-study-frame">
+                                  <button
+                                    type="button"
+                                    className="wf-study-img-btn"
+                                    onClick={() => {
+                                      setSelectedRoomId(rm.id);
+                                      setLightboxOpen(true);
+                                    }}
+                                    aria-label={`${rm.title} — ${c.vault.expandLabel}`}
+                                  >
+                                    <img
+                                      src={rm.imageSrc}
+                                      alt={rm.imageAlt}
+                                      width={1200}
+                                      height={800}
+                                      decoding="async"
+                                    />
+                                  </button>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+
+                        <div className="wf-vault-dossier">
+                          <div className="wf-dossier-main">
+                            <h3 className="wf-serif-h3">{rm.title}</h3>
+                            <p className="wf-dossier-body">{rm.synopsis}</p>
+                          </div>
+
+                          <div className="wf-dossier-foot">
+                            <ConjoinedLink
+                              href={rm.route}
+                              label={rm.cta}
+                              variant="ink"
+                              size="sm"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
                 </div>
               </div>
             </div>
@@ -1753,20 +1925,44 @@ export function ExperimentLanding() {
               <div className="wf-obsidian-sticky">
                 <span className="wf-coord is-light">{c.hybrid.index}</span>
                 <h2 id="wf-hybrid-h2" className="wf-serif-h2 is-light">
-                  {c.hybrid.lead}
+                  <CarveText
+                    text={c.hybrid.leadPre.trim()}
+                    delayMs={40}
+                    stepMs={16}
+                    durationMs={700}
+                    slidePx={-36}
+                  />{" "}
+                  <em>
+                    <CarveText
+                      text={c.hybrid.leadItalic}
+                      delayMs={200}
+                      stepMs={18}
+                      durationMs={700}
+                      slidePx={-36}
+                    />
+                  </em>{" "}
+                  <CarveText
+                    text={c.hybrid.leadPost.trim()}
+                    delayMs={300}
+                    stepMs={16}
+                    durationMs={700}
+                    slidePx={-36}
+                  />
                 </h2>
 
                 <div className="wf-obsidian-pillars">
                   {c.hybrid.pillars.map((p, idx) => {
                     const isLit = activePillarIdx === idx;
                     return (
-                      <div
+                      <button
                         key={p.title}
+                        type="button"
                         className={`wf-obsidian-pillar ${isLit ? "is-lit" : ""}`}
+                        onClick={() => scrollToTarget(`#wf-film-${idx}`)}
                       >
                         <h3>{p.title}</h3>
                         <p>{p.body}</p>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -1782,13 +1978,13 @@ export function ExperimentLanding() {
 
               <div className="wf-filmstrip">
                 {[
-                  { src: "/images/preview-capture.jpg", ratio: "is-portrait" },
-                  { src: "/images/preview-notes.jpg", ratio: "is-landscape" },
-                  { src: "/images/preview-graph.jpg", ratio: "is-portrait" },
+                  { src: "/images/preview-capture.jpg", ratio: "is-portrait is-offset-left" },
                   { src: "/images/hybrid-overview.jpg", ratio: "is-landscape" },
+                  { src: "/images/preview-graph.jpg", ratio: "is-portrait is-offset-right" },
                 ].map((frame, idx) => (
                   <figure
                     key={frame.src}
+                    id={`wf-film-${idx}`}
                     ref={(el) => {
                       pillarRefs.current[idx] = el;
                     }}
@@ -1798,15 +1994,12 @@ export function ExperimentLanding() {
                     <div className="wf-film-img-wrap">
                       <img
                         src={frame.src}
-                        alt={c.hybrid.filmCaptions[idx]}
-                        width={900}
-                        height={900}
+                        alt={c.hybrid.filmAlts[idx]}
+                        width={960}
+                        height={960}
                         decoding="async"
                       />
                     </div>
-                    <figcaption className="wf-mono is-light">
-                      {c.hybrid.filmCaptions[idx]}
-                    </figcaption>
                   </figure>
                 ))}
               </div>
@@ -1815,32 +2008,27 @@ export function ExperimentLanding() {
             <div className="wf-privacy-band">
               <div className="wf-privacy-head">
                 <h3 className="wf-serif-h2 is-light">{c.hybrid.privacyHeading}</h3>
-                <p className="wf-light-body">{c.hybrid.privacySub}</p>
+                <div className="wf-preset-tabs" role="tablist" aria-label="Redaction presets">
+                  {c.hybrid.presets.map((p, idx) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={presetIdx === idx}
+                      className={`wf-preset-tab ${presetIdx === idx ? "is-active" : ""}`}
+                      onClick={() => setPresetIdx(idx)}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="wf-preset-tabs" role="tablist" aria-label="Redaction presets">
-                {c.hybrid.presets.map((p, idx) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={presetIdx === idx}
-                    className={`wf-preset-tab ${presetIdx === idx ? "is-active" : ""}`}
-                    onClick={() => setPresetIdx(idx)}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="wf-privacy-grid">
-                <div className="wf-dark-box">
-                  <div className="wf-dark-box-head">
-                    <label htmlFor="wf-pii-textarea" className="wf-caption is-light">
-                      {c.hybrid.beforeLabel}
-                    </label>
-                    <span className="wf-mono is-light">{currentDraft.length} chars</span>
-                  </div>
+              <div className="wf-privacy-split">
+                <div className="wf-privacy-pane">
+                  <label htmlFor="wf-pii-textarea" className="wf-privacy-col-label">
+                    {c.hybrid.beforeLabel}
+                  </label>
                   <textarea
                     id="wf-pii-textarea"
                     className="wf-dark-textarea"
@@ -1857,15 +2045,8 @@ export function ExperimentLanding() {
                   />
                 </div>
 
-                <div className="wf-dark-box" aria-live="polite">
-                  <div className="wf-dark-box-head">
-                    <span className="wf-caption is-light">{c.hybrid.afterLabel}</span>
-                    <span className="wf-lime-chip">
-                      {liveRedaction.redactions.length > 0
-                        ? `${liveRedaction.redactions.length} ${c.hybrid.maskedSuffix}`
-                        : c.hybrid.clearLabel}
-                    </span>
-                  </div>
+                <div className="wf-privacy-pane is-output" aria-live="polite">
+                  <span className="wf-privacy-col-label">{c.hybrid.afterLabel}</span>
                   <div className="wf-dark-output">
                     {renderSanitized(liveRedaction.sanitized)}
                   </div>
@@ -1977,8 +2158,26 @@ export function ExperimentLanding() {
 
       {/* THEATER CURTAIN-REVEAL STICKY OBSIDIAN FOOTER */}
       <footer id="wf-footer" className="wf-footer">
-        <div className="wf-container">
-          <div className="wf-footer-top">
+        {/* Full-Bleed Chiaroscuro Photographic Backdrop Synced to Hovered Workspace Room */}
+        <div className="wf-footer-backdrop" aria-hidden="true">
+          {FOOTER_PLATES.map((plate) => (
+            <img
+              key={plate.key}
+              src={plate.src}
+              alt=""
+              width={1440}
+              height={960}
+              decoding="async"
+              className={activeFooterPlate.key === plate.key ? "is-active" : ""}
+            />
+          ))}
+        </div>
+
+        <div className="wf-container wf-footer-inner">
+          <div
+            className="wf-footer-top"
+            onMouseLeave={() => setFooterPlateHref(null)}
+          >
             <div className="wf-footer-cta-block">
               <h2 className="wf-serif-h2 is-light">{c.footer.heading}</h2>
               <p className="wf-light-body">{c.footer.sub}</p>
@@ -2004,7 +2203,14 @@ export function ExperimentLanding() {
                 <ul>
                   {c.hud.workspaceLinks.map((lnk) => (
                     <li key={lnk.href}>
-                      <a href={lnk.href}>{lnk.label}</a>
+                      <Link
+                        href={lnk.href}
+                        className={footerPlateHref === lnk.href ? "is-active" : ""}
+                        onMouseEnter={() => setFooterPlateHref(lnk.href)}
+                        onFocus={() => setFooterPlateHref(lnk.href)}
+                      >
+                        {lnk.label}
+                      </Link>
                     </li>
                   ))}
                 </ul>

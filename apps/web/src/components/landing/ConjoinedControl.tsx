@@ -51,8 +51,41 @@ function CircleBadge({ icon = "arrow", size = "md" }: { icon?: IconKind; size?: 
 }
 
 /**
- * Walton-inspired conjoined [ STADIUM PILL ](↗) Link with character-by-character
- * mechanical slot-flap hover ripple.
+ * Global SVG gooey metaball filter definition — render once per page.
+ * Keeps liquid background shapes fluid while foreground typography & icons stay razor-sharp.
+ */
+export function LiquidGooFilterDef() {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      style={{ position: "fixed", width: 0, height: 0, pointerEvents: "none" }}
+    >
+      <defs>
+        <filter
+          id="wf-liquid-goo"
+          x="-25%"
+          y="-45%"
+          width="150%"
+          height="190%"
+          colorInterpolationFilters="sRGB"
+        >
+          <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
+          <feColorMatrix
+            in="blur"
+            mode="matrix"
+            values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 21 -9"
+            result="goo"
+          />
+        </filter>
+      </defs>
+    </svg>
+  );
+}
+
+/**
+ * Walton-inspired conjoined [ STADIUM PILL ](↗) Link with SVG metaball liquid
+ * separation, elastic surface-tension wobble, and slot-flap hover ripple.
  */
 export function ConjoinedLink({
   href,
@@ -68,25 +101,38 @@ export function ConjoinedLink({
   download?: boolean;
   onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const cls = `wf-conjoined is-${variant} is-${size} ${className}`.trim();
+  const isLiquid = variant !== "outline-light";
+  const cls = `wf-conjoined is-${variant} is-${size} ${isLiquid ? "is-liquid" : ""} ${className}`.trim();
+
+  const inner = (
+    <>
+      {isLiquid && (
+        <span className="wf-conjoined-goo" aria-hidden="true">
+          <span className="wf-goo-pill" />
+          <span className="wf-goo-drop" />
+          <span className="wf-goo-circle-wrap">
+            <span className="wf-goo-circle" />
+          </span>
+        </span>
+      )}
+      <span className="wf-conjoined-pill">
+        <SlotLabel text={label} />
+      </span>
+      <CircleBadge icon={icon} size={size} />
+    </>
+  );
 
   if (download || href.startsWith("#")) {
     return (
       <a href={href} download={download} onClick={onClick} className={cls}>
-        <span className="wf-conjoined-pill">
-          <SlotLabel text={label} />
-        </span>
-        <CircleBadge icon={icon} size={size} />
+        {inner}
       </a>
     );
   }
 
   return (
     <Link href={href} onClick={onClick} className={cls}>
-      <span className="wf-conjoined-pill">
-        <SlotLabel text={label} />
-      </span>
-      <CircleBadge icon={icon} size={size} />
+      {inner}
     </Link>
   );
 }

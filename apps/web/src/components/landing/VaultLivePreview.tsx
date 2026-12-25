@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { VAULT_SCENES } from "@/lib/landing-walton-copy";
 import type { Locale } from "@/lib/landing-i18n";
 import type { VaultRoomItem } from "@/lib/landing-walton-copy";
@@ -9,6 +9,7 @@ import type { VaultRoomItem } from "@/lib/landing-walton-copy";
 interface VaultLivePreviewProps {
   roomId: VaultRoomItem["id"];
   locale: Locale;
+  isActive?: boolean;
 }
 
 const TICKS = [
@@ -33,10 +34,15 @@ function curvedEdgePath(ax: number, ay: number, bx: number, by: number, idx: num
   return `M ${sx} ${sy} Q ${cx.toFixed(2)} ${cy.toFixed(2)} ${tx} ${ty}`;
 }
 
-export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
+export function VaultLivePreview({
+  roomId,
+  locale,
+  isActive = true,
+}: VaultLivePreviewProps) {
   const reducedMotion = useReducedMotion();
   const scenes = VAULT_SCENES[locale];
 
+  const [hasEntered, setHasEntered] = useState(() => Boolean(isActive || reducedMotion));
   const [captureMode, setCaptureMode] = useState(0);
   const [noteIdx, setNoteIdx] = useState(0);
   const [nodeId, setNodeId] = useState("router");
@@ -45,6 +51,12 @@ export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
   const [flipped, setFlipped] = useState(false);
   const [box, setBox] = useState(1);
   const [hoveredDay, setHoveredDay] = useState<number>(TICKS.length - 1);
+
+  useEffect(() => {
+    if (isActive || reducedMotion) {
+      setHasEntered(true);
+    }
+  }, [isActive, reducedMotion]);
 
   const node = useMemo(
     () => scenes.graph.nodes.find((n) => n.id === nodeId) ?? scenes.graph.nodes[1],
@@ -83,13 +95,11 @@ export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
   };
 
   const activeAction = scenes.notes.actions[noteIdx] ?? scenes.notes.actions[0];
-  const retention = box === 0 ? 74 : box === 1 ? 88 : 96;
   const activeDayLvl = TICKS[hoveredDay] ?? 3;
   const activeDayOps = activeDayLvl === 0 ? 1 : activeDayLvl * 3 + ((hoveredDay % 2) + 1);
-  const activeDayKb = (activeDayOps * 1.6).toFixed(1);
 
   return (
-    <div className="wf-live-stage">
+    <div className={`wf-live-stage ${hasEntered ? "is-entered" : ""}`}>
       {roomId === "capture" && (
         <div className="wf-live-capture">
           <div className="wf-live-subtabs" role="tablist" aria-label="Capture input modes">
@@ -102,63 +112,65 @@ export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
                 onClick={() => setCaptureMode(i)}
                 className={`wf-live-tab ${captureMode === i ? "is-active" : ""}`}
               >
-                {label}
+                <span>{label}</span>
+                {captureMode === i && (
+                  <motion.span
+                    layoutId={`wf-cap-tab-${locale}`}
+                    className="wf-live-tab-line"
+                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             ))}
           </div>
 
-          <blockquote className="wf-live-quote">
-            {captureMode === 0
-              ? `“${scenes.capture.excerpt}”`
-              : captureMode === 1
-                ? `“${scenes.capture.quickDraft}”`
-                : scenes.capture.voiceTranscript}
-          </blockquote>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.blockquote
+              key={captureMode}
+              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="wf-live-quote"
+            >
+              {captureMode === 0
+                ? `“${scenes.capture.excerpt}”`
+                : captureMode === 1
+                  ? `“${scenes.capture.quickDraft}”`
+                  : scenes.capture.voiceTranscript}
+            </motion.blockquote>
+          </AnimatePresence>
 
           {captureMode === 2 && (
-            <div className="wf-live-wave" aria-hidden="true">
+            <div className="wf-live-wave is-living" aria-hidden="true">
               {WAVE.map((h, i) => (
-                <span key={i} style={{ height: `${h}%` }} />
+                <span
+                  key={i}
+                  style={{
+                    height: `${h}%`,
+                    ["--wi" as string]: i,
+                  }}
+                />
               ))}
             </div>
           )}
-
-          <div className="wf-live-meta-wrap">
-            <span className="wf-mono">
-              {captureMode === 0
-                ? scenes.capture.sourceDomain
-                : captureMode === 1
-                  ? "quick-thought.md"
-                  : "voice-memo.webm"}
-            </span>
-            <span className="wf-mono">{scenes.capture.modeStats[captureMode]}</span>
-            <span className="wf-lime-chip">{scenes.capture.savedLabel}</span>
-            <span className="wf-mono">{scenes.capture.tags.map((t) => `#${t}`).join("  ")}</span>
-          </div>
         </div>
       )}
 
       {roomId === "notes" && (
         <div className="wf-live-notes">
           <div className="wf-live-doc">
-            <span className="wf-mono wf-muted">{scenes.notes.docMeta}</span>
             <h4 className="wf-live-doc-title">{scenes.notes.docTitle}</h4>
+            <p className="wf-live-doc-p">{scenes.notes.docBody}</p>
             <p className="wf-live-doc-p">
-              <span className="wf-mono wf-muted" aria-hidden="true">
-                01
-              </span>
-              <span>{scenes.notes.docBody}</span>
-            </p>
-            <p className="wf-live-doc-p">
-              <span className="wf-mono wf-muted" aria-hidden="true">
-                02
-              </span>
-              <mark className="wf-live-mark">{scenes.notes.docQuote}</mark>
+              <mark className={`wf-live-mark ${hasEntered ? "is-drawn" : ""}`}>
+                {scenes.notes.docQuote}
+              </mark>
             </p>
           </div>
 
           <div className="wf-live-copilot">
-            <span className="wf-caption">{scenes.notes.copilotTitle}</span>
             <div className="wf-live-action-list">
               {scenes.notes.actions.map((a, i) => (
                 <button
@@ -168,28 +180,28 @@ export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
                   className={`wf-live-action-btn ${noteIdx === i ? "is-active" : ""}`}
                 >
                   <span>{a.label}</span>
-                  <span className="wf-mono">{a.latency}</span>
                 </button>
               ))}
             </div>
 
-            <motion.div
-              key={activeAction.id}
-              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-              className="wf-live-copilot-out"
-            >
-              <p>{activeAction.output}</p>
-              <span className="wf-lime-chip">{activeAction.savedNote}</span>
-            </motion.div>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeAction.id}
+                initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -3 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="wf-live-copilot-out"
+              >
+                <p>{activeAction.output}</p>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       )}
 
       {roomId === "graph" && (
         <div className="wf-live-graph">
-          <span className="wf-caption">{scenes.graph.inspectorLabel}</span>
           <div
             ref={graphCanvasRef}
             className="wf-live-graph-canvas"
@@ -254,30 +266,23 @@ export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
           </div>
 
           <div className="wf-live-graph-foot">
-            <p>
-              <strong>{node.label}</strong> — {node.summary}
-            </p>
-            <span className="wf-lime-chip">
-              {scenes.graph.degreeLabel} {node.connections} · {scenes.graph.affinityLabel}{" "}
-              {node.affinity}
-            </span>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={node.id}
+                initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -3 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <strong>{node.label}</strong> — {node.summary}
+              </motion.p>
+            </AnimatePresence>
           </div>
         </div>
       )}
 
       {roomId === "flashcards" && (
         <div className="wf-live-cards">
-          <div className="wf-live-boxes">
-            {scenes.flashcards.boxLabels.map((l, i) => (
-              <span key={l} className={box === i ? "is-active" : ""}>
-                {l}
-              </span>
-            ))}
-            <span className="wf-lime-chip">
-              {scenes.flashcards.masteryLabel} {retention}%
-            </span>
-          </div>
-
           <div className="wf-live-flip-wrap">
             <button
               type="button"
@@ -286,21 +291,11 @@ export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
               className={`wf-live-flip ${flipped ? "is-flipped" : ""}`}
             >
               <span className="wf-live-face">
-                <span className="wf-live-face-top">
-                  <span className="wf-caption">{scenes.flashcards.frontLabel}</span>
-                  <span className="wf-mono wf-muted">{scenes.flashcards.deckMeta}</span>
-                </span>
                 <span className="wf-live-face-q">{scenes.flashcards.question}</span>
-                <span className="wf-caption">{scenes.flashcards.flipHint}</span>
               </span>
 
               <span className="wf-live-face is-back">
-                <span className="wf-live-face-top">
-                  <span className="wf-lime-chip">{scenes.flashcards.backLabel}</span>
-                  <span className="wf-mono wf-muted">{scenes.flashcards.deckMeta}</span>
-                </span>
                 <span className="wf-live-face-a">{scenes.flashcards.answer}</span>
-                <code className="wf-live-code">{scenes.flashcards.code}</code>
               </span>
             </button>
           </div>
@@ -316,7 +311,15 @@ export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
                 }}
                 className={`wf-live-tab ${box === i ? "is-active" : ""}`}
               >
-                {r}
+                <span>{r}</span>
+                {box === i && (
+                  <motion.span
+                    layoutId={`wf-card-tab-${locale}`}
+                    className="wf-live-tab-line"
+                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             ))}
           </div>
@@ -326,43 +329,36 @@ export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
       {roomId === "dashboard" && (
         <div className="wf-live-tele">
           <div className="wf-live-tele-top">
-            <div>
-              <strong className="wf-live-tele-ratio">{scenes.telemetry.ratioValue}</strong>
-              <span className="wf-caption">{scenes.telemetry.ratioTitle}</span>
-            </div>
-            <div className="wf-live-tele-pair">
-              <div>
-                <span className="wf-caption">{scenes.telemetry.localBytesLabel}</span>
-                <b className="wf-mono">{scenes.telemetry.localBytesValue}</b>
-              </div>
-              <div>
-                <span className="wf-caption">{scenes.telemetry.piiStatusLabel}</span>
-                <b className="wf-lime-chip">{scenes.telemetry.piiStatusValue}</b>
-              </div>
-            </div>
+            <strong className="wf-live-tele-ratio">{scenes.telemetry.ratioValue}</strong>
+            <span className="wf-live-tele-label">{scenes.telemetry.ratioTitle}</span>
           </div>
 
           <div className="wf-live-lat">
             <div className="wf-live-lat-row">
               <span className="wf-mono">{scenes.telemetry.nanoBarLabel}</span>
               <span className="wf-live-lat-track">
-                <i className="is-fast" style={{ width: "8%" }} />
+                <i
+                  className={`is-fast ${hasEntered ? "is-grown" : ""}`}
+                  style={{ width: "8%" }}
+                />
               </span>
             </div>
             <div className="wf-live-lat-row">
               <span className="wf-mono wf-muted">{scenes.telemetry.cloudBarLabel}</span>
               <span className="wf-live-lat-track">
-                <i style={{ width: "86%" }} />
+                <i
+                  className={hasEntered ? "is-grown" : ""}
+                  style={{ width: "86%" }}
+                />
               </span>
             </div>
           </div>
 
           <div className="wf-live-heat">
             <div className="wf-live-heat-head">
-              <span className="wf-caption">{scenes.telemetry.heatmapTitle}</span>
-              <span className="wf-mono">
+              <span className="wf-mono wf-muted">
                 {scenes.telemetry.dayPrefix} {String(hoveredDay + 1).padStart(2, "0")} ·{" "}
-                {activeDayOps} ops · {activeDayKb} KB
+                {activeDayOps} ops
               </span>
             </div>
             <div className="wf-live-bars" role="group" aria-label={scenes.telemetry.heatmapTitle}>
@@ -374,7 +370,8 @@ export function VaultLivePreview({ roomId, locale }: VaultLivePreviewProps) {
                   onMouseEnter={() => setHoveredDay(i)}
                   onFocus={() => setHoveredDay(i)}
                   onClick={() => setHoveredDay(i)}
-                  className={`wf-live-bar lvl-${lvl} ${hoveredDay === i ? "is-hovered" : ""}`}
+                  className={`wf-live-bar lvl-${lvl} ${hoveredDay === i ? "is-hovered" : ""} ${hasEntered ? "is-grown" : ""}`}
+                  style={{ ["--bi" as string]: i }}
                 >
                   <span style={{ height: `${20 + lvl * 20}%` }} />
                 </button>
