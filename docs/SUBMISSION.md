@@ -3,31 +3,35 @@
 > **Competition:** Google #BuildHybridAI 2026  
 > **Platform Category:** Web (Chrome) Track  
 > **Tagline:** *Capture anything, forget nothing — your second brain that never leaves your device.*  
-> **Evaluation Mode:** 1-Click Instant Demo (No Registration Required): [`https://brain.tinonurcahya.dev`](https://brain.tinonurcahya.dev)  
+> **Evaluation Mode:** 1-Click Instant Demo + 8-Step Guided Tour (No Registration Required): [`https://brain.tinonurcahya.dev/demo`](https://brain.tinonurcahya.dev/demo)  
 > **Repository:** Public GitHub Repository (Apache-2.0 License)  
+> **Research Backing:** Peer-Reviewed Citations & Security Benchmarks in [`docs/RESEARCH_EVIDENCE.md`](./RESEARCH_EVIDENCE.md)  
 > **Demo Video:** 3-Minute HD YouTube Video (English narration & subtitles)
 
 ---
 
 ## 1. Executive Pitch & Value Proposition
 
-### The Problem
-Modern knowledge workers, developers, and researchers face acute cognitive fragmentation:
-1. **The 30-Tab Graveyard:** Highlighting insights across documentation, papers, and blogs produces scattered bookmarks that lose their original context.
-2. **The Cloud Privacy Dilemma:** Users want AI assistance to tag, summarize, and connect their notes, but pasting unreleased project roadmaps, private code snippets, or personal research into multi-tenant cloud LLMs violates corporate and personal privacy.
-3. **The Synthesis Bottleneck:** Manually synthesizing 10+ research snippets into a coherent brief takes hours of tedious manual drafting.
+### The Problem (Backed by Empirical Research & Industry Benchmarks)
+Modern knowledge workers, developers, and researchers face four measurable failures in current note-taking and cloud-AI workflows (see full DOIs & bibliography in [`RESEARCH_EVIDENCE.md`](./RESEARCH_EVIDENCE.md)):
+1. **Browser Tab Overload & Context Loss:** In an ACM CHI 2021 study of browser tab usage (*Chang et al.*, [DOI](https://doi.org/10.1145/3411764.3445585)), **59%** of users held tabs they knew should be closed, **30%** reported tab hoarding, **28%** struggled to relocate open tabs, and **25%** experienced crashes from accumulated tabs.
+2. **Context-Switching Cognitive Tax:** Controlled HCI research (*Mark, Gudith, & Klocke, ACM CHI 2008*, [DOI](https://doi.org/10.1145/1357054.1357072)) shows that interrupting work to switch across disconnected tools imposes significantly higher stress, frustration, and mental effort.
+3. **The Cloud AI Privacy Dilemma:** According to the **Cisco 2024 Data Privacy Benchmark Study**, **48%** of organizations report employees entering non-public company data into GenAI tools (**62%** internal processes, **45%** employee info, **38%** customer info), causing **63%** to restrict GenAI inputs and **27%** to ban GenAI outright—directly reflecting **OWASP LLM02: Sensitive Information Disclosure**.
+4. **Passive Reading Decay:** Without active retrieval and spaced intervals (*Murre & Dros, PLOS ONE 2015*; *Roediger & Karpicke, Psychological Science 2006*; *Cepeda et al., Psychological Bulletin 2006*), most clipped highlights are forgotten within days.
 
 ### The Innovation: BrainDrop AI
 BrainDrop AI is a **Privacy-First Hybrid AI Knowledge Capture & Research Assistant** powered by **Firebase AI Logic**. It redefines personal knowledge management through a strict separation of concerns:
 
 - **100% On-Device Operations (Gemini Nano 4 via Chrome Built-in AI):**  
-  Auto-tagging web clips, generating quick summaries, ranking semantic searches, and detecting note relationships occur locally in browser memory. Latency is sub-50ms, costs zero API tokens, and functions completely offline.
+  Auto-tagging web clips, generating quick summaries, ELI5 simplification, hybrid on-device semantic search (`0ms` lexical + `350ms` conceptual ranking), and smart note linking execute locally in browser memory at `< 45 ms`, zero API cost, and full offline availability.
 - **Sanitized Cloud Intelligence (Gemini 3.8 Flash via Firebase AI Logic SDK):**  
-  When high-order multi-document synthesis or spaced repetition flashcard generation is requested, the client-side PII sanitizer scrubs all credentials, names, and contact tokens before delegating computation to the cloud.
-- **Web Clipper Chrome Extension (MV3):**  
-  A companion side panel extension that allows 1-click clipping from any webpage with automatic provenance tracking (source URL, title, date).
-- **Interactive Knowledge Graph:**  
-  High-performance 60 FPS visual node web powered by an in-house HTML5 Canvas Force-Directed Physics Engine illustrating conceptual relationships discovered autonomously by AI.
+  When deep multi-note synthesis, manuscript expansion, 5-language translation, or spaced repetition flashcard drafting is requested, `@braindrop/core`'s client-side sanitizer deterministically scrubs 6 PII & credential classes before any network egress.
+- **Web Clipper Chrome Extension (MV3) & The Clipper Desk (`/capture`):**  
+  A companion side panel extension + web clipper desk supporting Quick Note, URL article scraping, Voice Memo dictation, and live client-side PII warnings.
+- **Locked Concentric Constellation Graph (`/graph`):**  
+  Deterministic degree-ranked radial orbits rendered at 60 FPS on HTML5 Canvas with screen-space anti-collision LOD labels and smooth camera auto-pan so dense 100+ note vaults never tangle.
+- **Leitner Study Suite with 2-Step AI Review (`/flashcards`):**  
+  AI-drafted recall cards pass through an editable human review modal before committing to 1-day, 3-day, and 7-day spaced repetition boxes.
 
 ---
 
@@ -72,36 +76,32 @@ graph TD
 
 ## 3. Judges' 1-Click Evaluation Walkthrough (3 Minutes)
 
-Evaluators can test the complete system immediately using the pre-configured **Persona Arya** testbed:
+Evaluators can test the complete system immediately using the zero-login **Persona Arya** 15-note / 12-card evaluation sandbox:
 
-### Step 1: Open the Live Application (0:00 – 0:30)
-1. Navigate to [`https://brain.tinonurcahya.dev`](https://brain.tinonurcahya.dev).
-2. Observe the **Gemini Nano Status Pill** in the top navigation bar. If visiting via standard Chrome without Canary flags, notice how the application smoothly activates **Simulation Mode** without breaking or throwing runtime errors.
-3. Review the **Hybrid Architecture Comparison** cards on the landing page.
+### Step 1: Launch `/demo` & Follow the 8-Step Guided Tour (0:00 – 0:45)
+1. Navigate to [`https://brain.tinonurcahya.dev/demo`](https://brain.tinonurcahya.dev/demo) (or click **"Try 15-note Demo Sandbox ↗"** on `/`).
+2. Your personal local vault is safely backed up in session, 15 interconnected research notes + 12 Leitner cards load, and an **8-step bilingual (`EN / ID`) Archival Spotlight Guided Tour** starts automatically across all 5 workspace rooms.
+3. Use `Next` / `Back` (or `←` / `→` / `Esc`) to tour `/notes`, `/graph`, `/flashcards`, `/capture`, and `/dashboard`—or replay the tour anytime via **`Guided Tour`** in the top Demo Sandbox ribbon or `⌘K`.
 
-### Step 2: Test the Smart Note Canvas & AI Sidebar (0:30 – 1:30)
-1. Click **"Start Capturing →"** to enter `/notes`.
-2. Select the demo note: *"Firebase AI Logic: Hybrid Inference Architecture"*.
-3. In the right **AI Assistant Sidebar**, click **"Summarize"**:
-   - Notice the instant execution response (~45ms) marked with the 🟢 **On-Device** badge.
-4. Click **"Find Related"**:
-   - Observe Nano evaluating semantic relationships against candidate notes and suggesting links.
-5. Inspect the persistent **Privacy Telemetry HUD** at the bottom of the screen:
-   - Verify the incrementing **On-Device Operations** counter and **Data Kept Local** byte accumulation.
+### Step 2: Test Hybrid Semantic Search, Safe Transforms & Multi-Note Synthesis in `/notes` (0:45 – 1:40)
+1. In the left vault filter (or `⌘K` Command Palette), type a conceptual query like **`"prevent leaking secrets"`**:
+   - Observe instant `0ms` filtering followed by the `350ms` on-device semantic ranker surfacing privacy/security notes with monospace `% match` scores (`95% match`).
+2. In the right **Local Inspector**, test **Simplify**, **Expand Note**, or **Translate** (`Indonesian`, `English`, `Japanese`, `Spanish`, `Mandarin`):
+   - Output renders inside a **Safe Preview** box with explicit **Append**, **Replace**, or **Save New** actions (never overwriting your manuscript silently).
+3. Toggle **Synthesize**, select 2+ notes, and compile a sanitized cross-document brief.
 
-### Step 3: Explore the Knowledge Graph & Flashcard Study Suite (1:30 – 2:30)
-1. Navigate to `/graph` in the top navbar:
-   - Pan, zoom, and interact with the dynamic physics nodes clustering topics around Firebase, React, and Machine Learning.
-   - Click a node to view the associated research note flyout.
-2. Navigate to `/flashcards`:
-   - Click on the active study card to trigger the hardware-accelerated 3D flip animation.
-   - Evaluate your recall by clicking **"✅ Correct"** or **"❌ Incorrect"** to witness the Leitner spaced repetition box progression.
+### Step 3: Explore Concentric Orbits (`/graph`) & 2-Step Flashcard Review (`/flashcards`) (1:40 – 2:30)
+1. Open **`/graph`**:
+   - Zoom and click any node on the **Locked Concentric Radial Orbits** to watch smooth camera auto-pan, progressive anti-collision LOD labels, and AI cross-links.
+2. Open **`/flashcards`**:
+   - Click **Generate from Note**, draft cards, edit any question/answer/difficulty or remove weak cards in **Step 2 (`Review Generated Cards`)**, then commit to Box 01.
+   - Flip cards with `Space` and rate recall with keys `1` (*Again*), `2` (*Good*), or `3` (*Easy*).
 
-### Step 4: Verify the Research Analytics Dashboard (2:30 – 3:00)
-1. Navigate to `/dashboard`:
-   - Inspect the **Privacy Ratio** progress bar confirming that >85% of all AI computation was executed on-device.
-   - Review the **Latency Benchmark** graph proving on-device execution was ~16x faster than cloud round-trips.
-   - Inspect the 30-day activity heatmap and topic radar.
+### Step 4: Audit Sovereignty & Export CSV in `/dashboard` (2:30 – 3:00)
+1. Open **`/dashboard`**:
+   - Inspect the **On-Device Sovereignty Ratio**, **Inference Latency Benchmark** (`Gemini Nano` vs. sanitized `Gemini 3.8 Flash`), and **30-Day Activity** strip.
+   - Click **`Export CSV`** in the **Hybrid Inference Audit Ledger** header to download an RFC-4180 telemetry audit log, or **`Export Vault (.md)`** for full Markdown portability.
+   - Click **`Exit Demo`** in the top ribbon at any time to restore your personal vault cleanly.
 
 ---
 
