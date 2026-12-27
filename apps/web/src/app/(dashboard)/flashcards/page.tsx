@@ -386,6 +386,7 @@ export default function FlashcardsPage() {
         <div className="flex items-center gap-2.5 flex-wrap shrink-0">
           <button
             type="button"
+            data-tour="flashcards-generate-btn"
             onClick={() => setIsGenerateModalOpen(true)}
             className="h-10 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors cursor-pointer"
           >

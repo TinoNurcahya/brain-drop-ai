@@ -584,7 +584,10 @@ export default function DashboardPage() {
 
       {/* Band 4: Live Hybrid Routing Audit Ledger */}
       <section aria-label="Hybrid routing audit ledger" className="pt-8 sm:pt-10 space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div
+          data-tour="dashboard-audit-csv"
+          className="flex flex-wrap items-end justify-between gap-4"
+        >
           <div>
             <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
               Hybrid Inference Audit Ledger

@@ -5,6 +5,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { FloatingTelemetryHUD } from "@/components/layout/FloatingTelemetryHUD";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { FluidCursor } from "@/components/layout/FluidCursor";
+import { DemoGuidedTour } from "@/components/layout/DemoGuidedTour";
 import { WorkspaceCommandPalette } from "@/components/navigation/WorkspaceCommandPalette";
 import "./globals.css";
 
@@ -57,6 +58,7 @@ export default function RootLayout({
         </main>
         <FloatingTelemetryHUD />
         <WorkspaceCommandPalette />
+        <DemoGuidedTour />
         </LocaleProvider>
         </ThemeProvider>
       </body>

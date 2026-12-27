@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useNotesStore } from "@/stores/notes-store";
 import { useFlashcardStore } from "@/stores/flashcards-store";
+import { useTourStore } from "@/stores/tour-store";
 import {
   rankNotesSemantically,
   SemanticMatch,
@@ -41,6 +42,9 @@ export function WorkspaceCommandPalette() {
   const createNote = useNotesStore((s) => s.createNote);
   const exitNotesDemo = useNotesStore((s) => s.exitDemoSandbox);
   const exitCardsDemo = useFlashcardStore((s) => s.exitDemoSandbox);
+  const startTour = useTourStore((s) => s.startTour);
+  const closeTour = useTourStore((s) => s.closeTour);
+  const resetTourSession = useTourStore((s) => s.resetTourSession);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -165,6 +169,20 @@ export function WorkspaceCommandPalette() {
       },
     });
 
+    if (isDemoMode) {
+      list.push({
+        id: "act-demo-tour",
+        category: "Actions",
+        title: "Start Guided Demo Tour (8 Steps)",
+        subtitle: "Interactive walkthrough across Notes, Graph, Flashcards, Capture, and Dashboard",
+        meta: "Tour",
+        onSelect: () => {
+          setIsOpen(false);
+          startTour(0);
+        },
+      });
+    }
+
     list.push(
       isDemoMode
         ? {
@@ -174,6 +192,8 @@ export function WorkspaceCommandPalette() {
             subtitle: "Restore your personal local vault snapshot",
             meta: "Demo",
             onSelect: () => {
+              closeTour(false);
+              resetTourSession();
               exitNotesDemo();
               exitCardsDemo();
               setIsOpen(false);
@@ -217,6 +237,9 @@ export function WorkspaceCommandPalette() {
     toggleTheme,
     exitNotesDemo,
     exitCardsDemo,
+    startTour,
+    closeTour,
+    resetTourSession,
   ]);
 
   const filteredItems = useMemo(() => {

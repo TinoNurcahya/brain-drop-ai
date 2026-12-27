@@ -435,7 +435,10 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
         : "Local Heuristic";
 
   return (
-    <aside className="hidden md:flex w-80 border-l border-[var(--border)] bg-[var(--bg-secondary)]/45 flex-col h-full overflow-y-auto shrink-0 pb-16">
+    <aside
+      data-tour="notes-ai-inspector"
+      className="hidden md:flex w-80 border-l border-[var(--border)] bg-[var(--bg-secondary)]/45 flex-col h-full overflow-y-auto shrink-0 pb-16"
+    >
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
         <h2 className="font-serif text-base font-medium text-[var(--text-primary)]">

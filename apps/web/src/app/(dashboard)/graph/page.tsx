@@ -144,7 +144,10 @@ export default function GraphPage() {
       </header>
 
       {/* Main Constellation Canvas + Sharp Right Inspector Drawer */}
-      <div className="flex-1 relative overflow-hidden">
+      <div
+        data-tour="graph-constellation-stage"
+        className="flex-1 relative overflow-hidden"
+      >
         {notes.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-4">
             <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">

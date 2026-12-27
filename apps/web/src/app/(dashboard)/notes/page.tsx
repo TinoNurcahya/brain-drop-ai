@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNotesStore, NoteStoreItem } from "@/stores/notes-store";
+import { useTourStore } from "@/stores/tour-store";
 import {
   rankNotesSemantically,
   SemanticMatch,
@@ -46,6 +47,21 @@ export default function NotesPage() {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isAiPanelOpen, setIsAiPanelOpen] = useState(true);
+  const isTourOpen = useTourStore((s) => s.isOpen);
+  const tourStepIndex = useTourStore((s) => s.stepIndex);
+
+  // Ensure desktop panels targeted by the Demo Guided Tour stay open during steps 01–04
+  useEffect(() => {
+    if (!isTourOpen || typeof window === "undefined" || window.innerWidth < 768) {
+      return;
+    }
+    if (tourStepIndex === 0 || tourStepIndex === 3) {
+      setIsSidebarOpen(true);
+    }
+    if (tourStepIndex === 2) {
+      setIsAiPanelOpen(true);
+    }
+  }, [isTourOpen, tourStepIndex]);
 
   // Collapse vault sidebar automatically on narrow mobile viewports (mount + resize)
   useEffect(() => {
@@ -326,7 +342,7 @@ ${noteToAnalyze.content.slice(0, 1500)}`;
         >
           {/* Search & Primary Actions */}
           <div className="p-4 border-b border-[var(--border)] space-y-3">
-            <div className="relative">
+            <div className="relative" data-tour="notes-semantic-search">
               <Search
                 className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-muted)]"
                 aria-hidden="true"
@@ -377,6 +393,7 @@ ${noteToAnalyze.content.slice(0, 1500)}`;
 
               <button
                 type="button"
+                data-tour="notes-synthesize-btn"
                 onClick={() => {
                   setIsSelectMode((v) => !v);
                   if (isSelectMode) setSelectedNoteIds([]);
@@ -535,7 +552,10 @@ ${noteToAnalyze.content.slice(0, 1500)}`;
 
       {/* CENTER PANEL: Editorial Manuscript Canvas */}
       {activeNote ? (
-        <section className="flex-1 flex flex-col h-full min-w-0 overflow-hidden bg-[var(--bg-primary)]">
+        <section
+          data-tour="notes-editor-canvas"
+          className="flex-1 flex flex-col h-full min-w-0 overflow-hidden bg-[var(--bg-primary)]"
+        >
           {/* Document Header Bar */}
           <div className="px-5 sm:px-8 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-4 shrink-0">
             <div className="flex items-center gap-3 flex-1 min-w-0">

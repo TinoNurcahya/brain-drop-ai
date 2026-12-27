@@ -444,6 +444,7 @@ ${scrapedData.excerpt}
         {/* LEFT 7 COLUMNS: Ingestion Workspace */}
         <section
           aria-label="Capture input desk"
+          data-tour="capture-desk-tabs"
           className="lg:col-span-7 py-8 sm:py-10 lg:pr-10 lg:border-r border-[var(--border)] space-y-7"
         >
           {/* Editorial Underline Mode Tabs */}
