@@ -5,63 +5,253 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BrainDrop AI — Clips</title>
   <style>
+    :root {
+      --bg-primary: #fffcf8;
+      --bg-secondary: #f6f3ed;
+      --ink-primary: #12110e;
+      --ink-secondary: #56544d;
+      --ink-muted: #767369;
+      --border: rgba(18, 17, 14, 0.14);
+      --border-strong: #12110e;
+      --accent-lime: #e7e72b;
+      --accent-rose: #c93b3b;
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #12110e;
+        --bg-secondary: #1b1a16;
+        --ink-primary: #fffcf8;
+        --ink-secondary: #b7b3a8;
+        --ink-muted: #8a867c;
+        --border: rgba(255, 252, 248, 0.14);
+        --border-strong: #e7e72b;
+      }
+    }
+
     * { margin: 0; padding: 0; box-sizing: border-box; }
+
     body {
-      background: #0a0a0f; color: #f0f0ff;
-      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg-primary);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .header {
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      background: var(--bg-primary);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .header-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .header h1 {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+    }
+
+    .clip-counter {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .sync-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 0;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .sync-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-secondary);
+    }
+
+    .search {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 0;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--ink-primary);
       font-size: 13px;
     }
-    .header {
-      padding: 16px; position: sticky; top: 0;
-      background: rgba(10, 10, 15, 0.95); backdrop-filter: blur(16px);
-      border-bottom: 1px solid #2a2a4a; z-index: 10;
+
+    .search:focus {
+      outline: none;
+      border-color: var(--border-strong);
     }
-    .header h1 { font-size: 15px; margin-bottom: 8px; }
-    .search {
-      width: 100%; padding: 8px 12px; border-radius: 8px;
-      border: 1px solid #2a2a4a; background: #12121a;
-      color: #f0f0ff; font-size: 13px;
+
+    .search::placeholder {
+      color: var(--ink-muted);
     }
-    .search:focus { outline: none; border-color: #4f8ff7; }
-    .search::placeholder { color: #6a6a8a; }
-    .clips { padding: 8px; }
+
+    .clips {
+      display: flex;
+      flex-direction: column;
+    }
+
     .clip {
-      padding: 12px; margin-bottom: 8px; border-radius: 10px;
-      background: #12121a; border: 1px solid #2a2a4a;
-      cursor: pointer; transition: border-color 0.2s;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: background-color 140ms ease;
     }
-    .clip:hover { border-color: #3a3a6a; }
+
+    .clip:hover {
+      background: var(--bg-secondary);
+    }
+
+    .clip-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     .clip-source {
-      font-size: 11px; color: #4f8ff7; margin-bottom: 6px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+
+    a.clip-source:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .clip-delete {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .clip-delete:hover {
+      color: var(--accent-rose);
+    }
+
     .clip-text {
-      font-size: 13px; color: #a0a0c0; line-height: 1.5;
-      display: -webkit-box; -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical; overflow: hidden;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
+
     .clip-meta {
-      margin-top: 8px; display: flex; justify-content: space-between;
-      font-size: 10px; color: #6a6a8a;
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
     }
+
+    .sync-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .sync-dot i {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      background: var(--ink-muted);
+    }
+
+    .sync-dot.is-synced i {
+      background: var(--accent-lime);
+      outline: 1px solid rgba(18, 17, 14, 0.35);
+    }
+
     .empty {
-      text-align: center; padding: 40px 20px; color: #6a6a8a;
+      padding: 44px 20px;
+      text-align: center;
+      color: var(--ink-secondary);
     }
-    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+    .empty-title {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      color: var(--ink-primary);
+      margin-bottom: 6px;
+    }
+
+    .empty-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+    }
   </style>
 </head>
 <body>
-  <div class="header">
-    <h1>🧠 Recent Clips</h1>
-    <input type="text" class="search" placeholder="Search clips..." id="search" />
-  </div>
-  <div class="clips" id="clips-container">
-    <div class="empty">
-      <div class="empty-icon">📎</div>
-      <p>No clips yet.</p>
-      <p style="margin-top: 4px;">Select text on any page and click "Clip to BrainDrop".</p>
+  <header class="header">
+    <div class="header-top">
+      <div class="header-title-group">
+        <h1>Recent Clips</h1>
+        <span class="clip-counter" id="clip-counter">0</span>
+      </div>
+      <button type="button" class="sync-btn" id="sync-btn">Sync Pending</button>
     </div>
-  </div>
+    <input type="text" class="search" placeholder="Filter clips or sources..." id="search" />
+  </header>
+
+  <main class="clips" id="clips-container">
+    <div class="empty">
+      <div class="empty-title">No clips saved yet</div>
+      <p class="empty-sub">Highlight any passage on a webpage and click "Clip to BrainDrop".</p>
+    </div>
+  </main>
+
   <script src="sidepanel.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* BrainDrop AI — Content Script Styles */
+/* BrainDrop AI — Content Script Archival Styles (60-30-10 Obsidian / Parchment / Acid-Lime) */
 
 @keyframes braindrop-fade-in {
   from {
@@ -12,5 +12,78 @@
 }
 
 #braindrop-clip-button {
-  animation: braindrop-fade-in 0.2s ease;
+  position: absolute;
+  z-index: 2147483647;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 0;
+  border: 1px solid #e7e72b;
+  background: #12110e;
+  color: #fffcf8;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(18, 17, 14, 0.34);
+  animation: braindrop-fade-in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+#braindrop-clip-button:hover {
+  background: #e7e72b;
+  color: #12110e;
+}
+
+#braindrop-clip-button .bd-clip-mark {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-right: 1px solid rgba(255, 252, 248, 0.25);
+  padding-right: 6px;
+}
+
+#braindrop-clip-button:hover .bd-clip-mark {
+  border-right-color: rgba(18, 17, 14, 0.25);
+}
+
+#braindrop-clip-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 2147483647;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 0;
+  background: #12110e;
+  color: #fffcf8;
+  border: 1px solid rgba(255, 252, 248, 0.18);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 12px 32px rgba(18, 17, 14, 0.38);
+  animation: braindrop-fade-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 240ms ease;
+}
+
+#braindrop-clip-toast.is-fading {
+  opacity: 0;
+}
+
+#braindrop-clip-toast .bd-toast-dot {
+  width: 6px;
+  height: 6px;
+  background: #e7e72b;
+  flex-shrink: 0;
 }

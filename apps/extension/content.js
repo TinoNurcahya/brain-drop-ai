@@ -1,38 +1,31 @@
 // BrainDrop AI — Content Script
-// Adds a floating "Clip to BrainDrop" button when text is selected
+// Sharp 0px archival floating "Clip to BrainDrop" action on text selection (60-30-10 compliant)
 
 let clipButton = null;
 
 function createClipButton() {
   if (clipButton) return clipButton;
 
-  clipButton = document.createElement("div");
+  clipButton = document.createElement("button");
   clipButton.id = "braindrop-clip-button";
-  clipButton.innerHTML = "🧠 Clip";
-  clipButton.style.cssText = `
-    position: absolute;
-    z-index: 999999;
-    display: none;
-    padding: 6px 14px;
-    border-radius: 8px;
-    background: linear-gradient(135deg, #4f8ff7, #8b5cf6);
-    color: white;
-    font-size: 13px;
-    font-weight: 600;
-    font-family: system-ui, -apple-system, sans-serif;
-    cursor: pointer;
-    box-shadow: 0 4px 20px rgba(79, 143, 247, 0.4);
-    transition: transform 0.15s ease, opacity 0.15s ease;
-    user-select: none;
-  `;
+  clipButton.type = "button";
+  clipButton.setAttribute("aria-label", "Clip selected text to BrainDrop");
 
+  const mark = document.createElement("span");
+  mark.className = "bd-clip-mark";
+  mark.textContent = "B";
+
+  const label = document.createElement("span");
+  label.textContent = "Clip to BrainDrop";
+
+  clipButton.appendChild(mark);
+  clipButton.appendChild(label);
+
+  clipButton.addEventListener("mousedown", (e) => {
+    // Prevent losing the active text selection before click fires
+    e.preventDefault();
+  });
   clipButton.addEventListener("click", handleClip);
-  clipButton.addEventListener("mouseenter", () => {
-    clipButton.style.transform = "scale(1.05)";
-  });
-  clipButton.addEventListener("mouseleave", () => {
-    clipButton.style.transform = "scale(1)";
-  });
 
   document.body.appendChild(clipButton);
   return clipButton;
@@ -44,16 +37,16 @@ function handleClip() {
 
   if (!text) return;
 
-  // Get selected HTML
   let selectedHtml = "";
   try {
     const range = selection.getRangeAt(0);
     const div = document.createElement("div");
     div.appendChild(range.cloneContents());
     selectedHtml = div.innerHTML;
-  } catch {}
+  } catch {
+    // Plain text fallback is always available
+  }
 
-  // Send to background
   chrome.runtime.sendMessage(
     {
       type: "CLIP_TEXT",
@@ -64,7 +57,11 @@ function handleClip() {
     },
     (response) => {
       if (response?.success) {
-        showNotification("✅ Clipped to BrainDrop!");
+        showNotification(
+          response.synced
+            ? "Clipped & synced to BrainDrop"
+            : "Clipped locally in extension"
+        );
       }
     }
   );
@@ -73,37 +70,36 @@ function handleClip() {
 }
 
 function showNotification(message) {
+  const existing = document.getElementById("braindrop-clip-toast");
+  if (existing) existing.remove();
+
   const toast = document.createElement("div");
-  toast.textContent = message;
-  toast.style.cssText = `
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    z-index: 999999;
-    padding: 12px 20px;
-    border-radius: 12px;
-    background: rgba(10, 10, 15, 0.95);
-    color: #f0f0ff;
-    font-size: 14px;
-    font-family: system-ui, -apple-system, sans-serif;
-    box-shadow: 0 4px 24px rgba(0,0,0,0.5);
-    border: 1px solid rgba(79, 143, 247, 0.3);
-    animation: braindrop-fade-in 0.3s ease;
-  `;
+  toast.id = "braindrop-clip-toast";
+  toast.setAttribute("role", "status");
+
+  const dot = document.createElement("span");
+  dot.className = "bd-toast-dot";
+
+  const textSpan = document.createElement("span");
+  textSpan.textContent = message;
+
+  toast.appendChild(dot);
+  toast.appendChild(textSpan);
   document.body.appendChild(toast);
+
   setTimeout(() => {
-    toast.style.opacity = "0";
-    toast.style.transition = "opacity 0.3s ease";
-    setTimeout(() => toast.remove(), 300);
-  }, 2000);
+    toast.classList.add("is-fading");
+    setTimeout(() => toast.remove(), 260);
+  }, 2200);
 }
 
 function showClipButton(x, y) {
   const button = createClipButton();
-  button.style.left = `${x}px`;
-  button.style.top = `${y - 40}px`;
-  button.style.display = "block";
-  button.style.opacity = "1";
+  const safeX = Math.max(12, Math.min(window.scrollX + window.innerWidth - 176, x));
+  const safeY = Math.max(window.scrollY + 12, y - 42);
+  button.style.left = `${safeX}px`;
+  button.style.top = `${safeY}px`;
+  button.style.display = "inline-flex";
 }
 
 function hideClipButton() {
@@ -112,28 +108,31 @@ function hideClipButton() {
   }
 }
 
-// Listen for text selection
 document.addEventListener("mouseup", (e) => {
-  // Ignore clicks on our own button
-  if (e.target === clipButton) return;
+  if (clipButton && (e.target === clipButton || clipButton.contains(e.target))) {
+    return;
+  }
 
   setTimeout(() => {
     const selection = window.getSelection();
     const text = selection?.toString().trim();
 
-    if (text && text.length > 5) {
+    if (text && text.length > 5 && selection.rangeCount > 0) {
       const rect = selection.getRangeAt(0).getBoundingClientRect();
-      showClipButton(
-        rect.left + window.scrollX + rect.width / 2 - 40,
-        rect.top + window.scrollY
-      );
+      if (rect.width > 0 || rect.height > 0) {
+        showClipButton(
+          rect.left + window.scrollX + rect.width / 2 - 76,
+          rect.top + window.scrollY
+        );
+      }
     } else {
       hideClipButton();
     }
   }, 10);
 });
 
-// Hide on scroll or click elsewhere
 document.addEventListener("mousedown", (e) => {
-  if (e.target !== clipButton) hideClipButton();
+  if (clipButton && e.target !== clipButton && !clipButton.contains(e.target)) {
+    hideClipButton();
+  }
 });

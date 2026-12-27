@@ -1,13 +1,18 @@
 {
   "manifest_version": 3,
   "name": "BrainDrop AI — Web Clipper",
-  "version": "0.1.0",
-  "description": "Clip, tag, and save content from any webpage to BrainDrop AI. On-device AI tagging powered by Gemini Nano 4.",
+  "version": "1.0.0",
+  "description": "Privacy-first web clipper for BrainDrop AI. Save passages with source provenance locally and sync to your vault.",
   "permissions": [
     "activeTab",
     "sidePanel",
     "contextMenus",
     "storage"
+  ],
+  "host_permissions": [
+    "https://brain.tinonurcahya.dev/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*"
   ],
   "action": {
     "default_popup": "popup.html",
