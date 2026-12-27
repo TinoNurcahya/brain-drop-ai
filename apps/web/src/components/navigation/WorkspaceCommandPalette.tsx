@@ -6,6 +6,7 @@ import {
   Search,
   Plus,
   SunMoon,
+  Languages,
   X,
   CornerDownLeft,
 } from "lucide-react";
@@ -17,6 +18,8 @@ import {
   SemanticMatch,
 } from "@/lib/semantic-search";
 import { useTheme } from "@/components/layout/ThemeProvider";
+import { useLocale } from "@/components/layout/LocaleProvider";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 
 interface ActionItem {
   id: string;
@@ -31,16 +34,21 @@ export function WorkspaceCommandPalette() {
   const pathname = usePathname();
   const router = useRouter();
   const { toggleTheme } = useTheme();
+  const { locale, toggleLocale } = useLocale();
+  const copy = getWorkspaceCopy(locale).shell;
+  const tp = copy.palette;
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [semanticMatches, setSemanticMatches] = useState<SemanticMatch[]>([]);
 
   const notes = useNotesStore((s) => s.notes);
+  const trashedNotesCount = useNotesStore((s) => s.trashedNotes.length);
   const isDemoMode = useNotesStore((s) => s.isDemoMode);
   const setActiveNoteId = useNotesStore((s) => s.setActiveNoteId);
   const createNote = useNotesStore((s) => s.createNote);
   const exitNotesDemo = useNotesStore((s) => s.exitDemoSandbox);
+  const trashedCardsCount = useFlashcardStore((s) => s.trashedCards.length);
   const exitCardsDemo = useFlashcardStore((s) => s.exitDemoSandbox);
   const startTour = useTourStore((s) => s.startTour);
   const closeTour = useTourStore((s) => s.closeTour);
@@ -141,8 +149,8 @@ export function WorkspaceCommandPalette() {
     list.push({
       id: "act-new-note",
       category: "Actions",
-      title: "New Manuscript Note",
-      subtitle: "Create an untitled note in your local vault",
+      title: tp.newNoteTitle,
+      subtitle: tp.newNoteSub,
       meta: "⌘N",
       onSelect: () => {
         const newNote = createNote({
@@ -161,10 +169,54 @@ export function WorkspaceCommandPalette() {
     list.push({
       id: "act-theme",
       category: "Actions",
-      title: "Switch Parchment / Obsidian Theme",
-      subtitle: "Toggle light and dark editorial surfaces",
+      title: tp.themeTitle,
+      subtitle: tp.themeSub,
       onSelect: () => {
         toggleTheme();
+        setIsOpen(false);
+      },
+    });
+
+    list.push({
+      id: "act-language",
+      category: "Actions",
+      title: copy.switchLangAction,
+      subtitle: copy.switchLangSub,
+      meta: locale === "id" ? "ID → EN" : "EN → ID",
+      onSelect: () => {
+        toggleLocale();
+        setIsOpen(false);
+      },
+    });
+
+    list.push({
+      id: "act-notes-trash",
+      category: "Actions",
+      title: tp.notesTrashTitle(trashedNotesCount),
+      subtitle: tp.notesTrashSub,
+      meta: "Trash",
+      onSelect: () => {
+        if (pathname === "/notes") {
+          window.dispatchEvent(new CustomEvent("open-notes-trash"));
+        } else {
+          router.push("/notes?view=trash");
+        }
+        setIsOpen(false);
+      },
+    });
+
+    list.push({
+      id: "act-cards-trash",
+      category: "Actions",
+      title: tp.cardsTrashTitle(trashedCardsCount),
+      subtitle: tp.cardsTrashSub,
+      meta: "Trash",
+      onSelect: () => {
+        if (pathname === "/flashcards") {
+          window.dispatchEvent(new CustomEvent("open-flashcards-trash"));
+        } else {
+          router.push("/flashcards?view=trash");
+        }
         setIsOpen(false);
       },
     });
@@ -173,8 +225,8 @@ export function WorkspaceCommandPalette() {
       list.push({
         id: "act-demo-tour",
         category: "Actions",
-        title: "Start Guided Demo Tour (8 Steps)",
-        subtitle: "Interactive walkthrough across Notes, Graph, Flashcards, Capture, and Dashboard",
+        title: tp.startTourTitle,
+        subtitle: tp.startTourSub,
         meta: "Tour",
         onSelect: () => {
           setIsOpen(false);
@@ -188,8 +240,8 @@ export function WorkspaceCommandPalette() {
         ? {
             id: "act-exit-demo",
             category: "Actions",
-            title: "Exit Demo Sandbox",
-            subtitle: "Restore your personal local vault snapshot",
+            title: tp.exitDemoTitle,
+            subtitle: tp.exitDemoSub,
             meta: "Demo",
             onSelect: () => {
               closeTour(false);
@@ -202,8 +254,8 @@ export function WorkspaceCommandPalette() {
         : {
             id: "act-enter-demo",
             category: "Actions",
-            title: "Launch 15-Note Demo Sandbox",
-            subtitle: "Load Persona Arya evaluation corpus without losing your vault",
+            title: tp.enterDemoTitle,
+            subtitle: tp.enterDemoSub,
             meta: "/demo",
             onSelect: () => {
               router.push("/demo");
@@ -217,7 +269,7 @@ export function WorkspaceCommandPalette() {
         id: `note-${note.id}`,
         category: "Notes",
         title: note.title || "Untitled Note",
-        subtitle: note.tags?.length ? note.tags.map((t) => `#${t}`).join(" ") : "Local vault",
+        subtitle: note.tags?.length ? note.tags.map((t) => `#${t}`).join(" ") : tp.localVaultSub,
         meta: note.isClip ? "Clip" : "Note",
         onSelect: () => {
           setActiveNoteId(note.id);
@@ -230,11 +282,18 @@ export function WorkspaceCommandPalette() {
     return list;
   }, [
     notes,
+    trashedNotesCount,
+    trashedCardsCount,
     isDemoMode,
+    locale,
+    copy,
+    tp,
+    pathname,
     router,
     setActiveNoteId,
     createNote,
     toggleTheme,
+    toggleLocale,
     exitNotesDemo,
     exitCardsDemo,
     startTour,
@@ -269,8 +328,8 @@ export function WorkspaceCommandPalette() {
         title: note.title || "Untitled Note",
         subtitle: note.tags?.length
           ? note.tags.map((t) => `#${t}`).join(" ")
-          : "Semantic vault match",
-        meta: `${Math.round(match.score * 100)}% match`,
+          : tp.semanticSub,
+        meta: tp.matchMeta(Math.round(match.score * 100)),
         onSelect: () => {
           setActiveNoteId(note.id);
           router.push("/notes");
@@ -280,7 +339,7 @@ export function WorkspaceCommandPalette() {
     }
 
     return [...lexical, ...semanticNoteItems];
-  }, [items, query, semanticMatches, notes, router, setActiveNoteId]);
+  }, [items, query, semanticMatches, notes, tp, router, setActiveNoteId]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -323,7 +382,7 @@ export function WorkspaceCommandPalette() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search concepts, rooms, notes, or actions..."
+            placeholder={tp.placeholder}
             className="flex-1 bg-transparent text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
           />
           <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[11px] font-mono border border-[var(--border)] text-[var(--text-muted)]">
@@ -342,7 +401,7 @@ export function WorkspaceCommandPalette() {
         <div className="overflow-y-auto divide-y divide-[var(--border)]/50">
           {filteredItems.length === 0 ? (
             <div className="py-12 text-center text-sm text-[var(--text-muted)]">
-              No results matching &ldquo;{query}&rdquo;.
+              {tp.noResults(query)}
             </div>
           ) : (
             filteredItems.map((item, index) => {
@@ -366,6 +425,9 @@ export function WorkspaceCommandPalette() {
                     )}
                     {item.id === "act-theme" && (
                       <SunMoon size={14} className="text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                    )}
+                    {item.id === "act-language" && (
+                      <Languages size={14} className="text-[var(--text-muted)] shrink-0" aria-hidden="true" />
                     )}
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-[var(--text-primary)] truncate">
@@ -396,8 +458,8 @@ export function WorkspaceCommandPalette() {
         </div>
 
         <div className="px-4 py-2 border-t border-[var(--border)] bg-[var(--bg-secondary)]/60 flex items-center justify-between text-[11px] text-[var(--text-muted)] font-mono">
-          <span>↑↓ navigate · ↵ open</span>
-          <span>BrainDrop Vault</span>
+          <span>{tp.footerNav}</span>
+          <span>{tp.footerBrand}</span>
         </div>
       </div>
     </div>

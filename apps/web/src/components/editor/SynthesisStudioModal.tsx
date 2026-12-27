@@ -5,6 +5,8 @@ import { X, Copy, Check, ArrowRight, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { NoteStoreItem, useNotesStore } from "@/stores/notes-store";
 import { useTelemetryStore } from "@/stores/telemetry-store";
+import { useLocale } from "@/components/layout/LocaleProvider";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 import { NaturalTypewriter } from "@/components/ui/NaturalTypewriter";
 
 interface SynthesisStudioModalProps {
@@ -36,6 +38,13 @@ export function SynthesisStudioModal({
   onClose,
   selectedNotes,
 }: SynthesisStudioModalProps) {
+  const { locale } = useLocale();
+  const ts = getWorkspaceCopy(locale).notes.synthesis;
+  const localizedModes = [
+    { id: "comprehensive" as const, ...ts.modes.comprehensive },
+    { id: "comparative" as const, ...ts.modes.comparative },
+    { id: "actionable" as const, ...ts.modes.actionable },
+  ];
   const [synthesisMode, setSynthesisMode] = useState<
     "comprehensive" | "comparative" | "actionable"
   >("comprehensive");
@@ -166,10 +175,10 @@ export function SynthesisStudioModal({
         <div className="px-6 py-4 border-b border-[var(--border)] flex items-start justify-between gap-4">
           <div>
             <h2 className="font-serif text-xl font-medium text-[var(--text-primary)]">
-              Multi-Note Synthesis
+              {ts.heading}
             </h2>
             <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-              Sanitized cloud synthesis across {selectedNotes.length} selected notes via Firebase AI Logic.
+              {ts.sub(selectedNotes.length)}
             </p>
           </div>
 
@@ -188,7 +197,7 @@ export function SynthesisStudioModal({
           {/* Selected Source Notes */}
           <div className="space-y-2">
             <h3 className="text-sm font-medium text-[var(--text-primary)]">
-              Selected sources ({selectedNotes.length})
+              {ts.selectedSources(selectedNotes.length)}
             </h3>
             <div className="flex flex-wrap gap-2">
               {selectedNotes.map((note, idx) => (
@@ -208,10 +217,10 @@ export function SynthesisStudioModal({
           {/* Synthesis Perspective */}
           <div className="space-y-2.5">
             <h3 className="text-sm font-medium text-[var(--text-primary)]">
-              Synthesis perspective
+              {ts.perspective}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 border border-[var(--border)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
-              {MODES.map((m) => {
+              {localizedModes.map((m) => {
                 const active = synthesisMode === m.id;
                 return (
                   <button
@@ -253,8 +262,8 @@ export function SynthesisStudioModal({
               >
                 <span>
                   {isSynthesizing
-                    ? "Synthesizing sanitized notes..."
-                    : `Synthesize ${selectedNotes.length} Notes`}
+                    ? ts.running
+                    : ts.runCta(selectedNotes.length)}
                 </span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -280,7 +289,7 @@ export function SynthesisStudioModal({
                     ) : (
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    <span>{copied ? "Copied" : "Copy Markdown"}</span>
+                    <span>{copied ? ts.copied : ts.copyMd}</span>
                   </button>
 
                   <button
@@ -293,7 +302,7 @@ export function SynthesisStudioModal({
                       className={`w-3.5 h-3.5 ${isSynthesizing ? "animate-spin" : ""}`}
                       aria-hidden="true"
                     />
-                    <span>Regenerate</span>
+                    <span>{ts.regenerate}</span>
                   </button>
                 </div>
               </div>
@@ -301,7 +310,7 @@ export function SynthesisStudioModal({
               {synthesisResult.keyInsights.length > 0 && (
                 <div className="p-4 bg-[var(--bg-secondary)] border-l-2 border-l-[var(--accent-lime)] space-y-2">
                   <h4 className="text-sm font-medium text-[var(--text-primary)]">
-                    Key takeaways
+                    {ts.keyTakeaways}
                   </h4>
                   <ul className="text-sm space-y-1.5 text-[var(--text-secondary)] pl-4 list-disc">
                     {synthesisResult.keyInsights.map((insight, i) => (
@@ -330,7 +339,7 @@ export function SynthesisStudioModal({
             onClick={onClose}
             className="h-9 px-4 border border-[var(--border)] hover:border-[var(--border-hover)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
-            Cancel
+            {ts.cancel}
           </button>
 
           {synthesisResult && (
@@ -339,7 +348,7 @@ export function SynthesisStudioModal({
               onClick={handleSaveToVault}
               className="h-9 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
-              <span>Save as New Note</span>
+              <span>{ts.saveNew}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           )}

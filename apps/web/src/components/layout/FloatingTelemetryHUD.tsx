@@ -4,10 +4,14 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { useNotesStore } from "@/stores/notes-store";
+import { useLocale } from "@/components/layout/LocaleProvider";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 import { RollingNumberCounter } from "@/components/ui/RollingNumberCounter";
 
 export function FloatingTelemetryHUD() {
   const pathname = usePathname();
+  const { locale } = useLocale();
+  const th = getWorkspaceCopy(locale).shell.hud;
   const [isOpen, setIsOpen] = useState(false);
   const notes = useNotesStore((s) => s.notes);
 
@@ -54,7 +58,7 @@ export function FloatingTelemetryHUD() {
             aria-hidden="true"
           />
           <span className="font-mono text-[12px] text-[var(--text-primary)]">
-            Local · <RollingNumberCounter value={onDeviceOps} suffix=" ops" /> ·{" "}
+            {th.localPrefix} · <RollingNumberCounter value={onDeviceOps} suffix=" ops" /> ·{" "}
             <RollingNumberCounter value={avgNanoLatency} suffix="ms" />
           </span>
           {isOpen ? (
@@ -67,7 +71,7 @@ export function FloatingTelemetryHUD() {
         {isOpen && (
           <div className="px-3.5 py-3 space-y-2 border-t border-[var(--border)] text-xs min-w-[260px]">
             <div className="flex items-center justify-between gap-4">
-              <span className="text-[var(--text-secondary)]">On-device (Nano)</span>
+              <span className="text-[var(--text-secondary)]">{th.onDevice}</span>
               <span className="font-mono text-[var(--text-primary)]">
                 <RollingNumberCounter value={onDeviceOps} suffix=" ops" /> ·{" "}
                 <RollingNumberCounter value={avgNanoLatency} suffix="ms" />
@@ -75,23 +79,23 @@ export function FloatingTelemetryHUD() {
             </div>
 
             <div className="flex items-center justify-between gap-4">
-              <span className="text-[var(--text-secondary)]">Cloud (Flash)</span>
+              <span className="text-[var(--text-secondary)]">{th.cloud}</span>
               <span className="font-mono text-[var(--text-primary)]">
                 <RollingNumberCounter value={cloudOps} suffix=" ops" />
               </span>
             </div>
 
             <div className="flex items-center justify-between gap-4">
-              <span className="text-[var(--text-secondary)]">Stored locally</span>
+              <span className="text-[var(--text-secondary)]">{th.storedLocally}</span>
               <span className="font-mono text-[var(--text-primary)]">
                 {formattedBytes}
               </span>
             </div>
 
             <div className="flex items-center justify-between gap-4 pt-2 border-t border-[var(--border)]">
-              <span className="text-[var(--text-secondary)]">PII redaction</span>
+              <span className="text-[var(--text-secondary)]">{th.piiRedaction}</span>
               <span className="font-mono text-[var(--text-primary)]">
-                100% client-side
+                {th.clientSide}
               </span>
             </div>
           </div>

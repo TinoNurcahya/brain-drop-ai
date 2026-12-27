@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   RotateCw,
+  RotateCcw,
   Plus,
   Trash2,
   ChevronLeft,
@@ -15,6 +16,12 @@ import { toast } from "sonner";
 import { useFlashcardStore } from "@/stores/flashcards-store";
 import { useNotesStore } from "@/stores/notes-store";
 import { useTelemetryStore } from "@/stores/telemetry-store";
+import {
+  formatTrashCountdown,
+  TRASH_RETENTION_DAYS,
+} from "@/lib/trash-utils";
+import { useLocale } from "@/components/layout/LocaleProvider";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 
 interface DraftFlashcard {
   draftId: string;
@@ -25,8 +32,11 @@ interface DraftFlashcard {
 
 export default function FlashcardsPage() {
   const reducedMotion = useReducedMotion();
+  const { locale } = useLocale();
+  const tf = getWorkspaceCopy(locale).flashcards;
   const {
     cards,
+    trashedCards,
     selectedTopic,
     selectedBoxFilter,
     setSelectedTopic,
@@ -34,6 +44,10 @@ export default function FlashcardsPage() {
     addGeneratedCards,
     addSingleCard,
     deleteCard,
+    restoreCard,
+    permanentlyDeleteCard,
+    emptyCardsTrash,
+    purgeExpiredCardsTrash,
     recordReview,
     resetDeckToSeeds,
   } = useFlashcardStore();
@@ -43,6 +57,29 @@ export default function FlashcardsPage() {
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [deckIndexView, setDeckIndexView] = useState<"deck" | "trash">("deck");
+  const [confirmEmptyTrash, setConfirmEmptyTrash] = useState(false);
+
+  // Auto-purge cards older than 30 days on mount & honor ?view=trash or Cmd+K event
+  useEffect(() => {
+    purgeExpiredCardsTrash();
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("view") === "trash") {
+      setDeckIndexView("trash");
+    }
+
+    const onOpenTrash = () => setDeckIndexView("trash");
+    window.addEventListener("open-flashcards-trash", onOpenTrash);
+    return () =>
+      window.removeEventListener("open-flashcards-trash", onOpenTrash);
+  }, [purgeExpiredCardsTrash]);
+
+  useEffect(() => {
+    if (!confirmEmptyTrash) return;
+    const timer = setTimeout(() => setConfirmEmptyTrash(false), 4500);
+    return () => clearTimeout(timer);
+  }, [confirmEmptyTrash]);
 
   // Modals & 2-Step AI Draft Review State
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
@@ -359,15 +396,44 @@ export default function FlashcardsPage() {
     window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
   };
 
+  const handleDeleteCard = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    deleteCard(id);
+    toast.info("Card moved to Trash", {
+      description: `Auto-deletes permanently after ${TRASH_RETENTION_DAYS} days.`,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          restoreCard(id);
+          setDeckIndexView("deck");
+          toast.success("Card restored to deck");
+        },
+      },
+    });
+  };
+
+  const handleEmptyCardsTrash = () => {
+    if (!confirmEmptyTrash) {
+      setConfirmEmptyTrash(true);
+      return;
+    }
+    const count = trashedCards.length;
+    emptyCardsTrash();
+    setConfirmEmptyTrash(false);
+    toast.info(
+      `Permanently removed ${count} trashed ${count === 1 ? "card" : "cards"}`
+    );
+  };
+
   const leitnerBoxes: {
     box: 1 | 2 | 3;
     label: string;
     cadence: string;
     count: number;
   }[] = [
-    { box: 1, label: "Box 01", cadence: "1-day review", count: box1Count },
-    { box: 2, label: "Box 02", cadence: "3-day review", count: box2Count },
-    { box: 3, label: "Box 03", cadence: "7-day mastered", count: box3Count },
+    { box: 1, label: tf.boxes[0].label, cadence: tf.boxes[0].cadence, count: box1Count },
+    { box: 2, label: tf.boxes[1].label, cadence: tf.boxes[1].cadence, count: box2Count },
+    { box: 3, label: tf.boxes[2].label, cadence: tf.boxes[2].cadence, count: box3Count },
   ];
 
   return (
@@ -376,10 +442,10 @@ export default function FlashcardsPage() {
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-[var(--border)]">
         <div className="space-y-2 max-w-2xl">
           <h1 className="font-serif text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08] text-[var(--text-primary)]">
-            The Leitner Recall Deck
+            {tf.heading}
           </h1>
           <p className="text-base text-[var(--text-secondary)] leading-relaxed">
-            Active-recall study cards scheduled across 1-day, 3-day, and 7-day mastery intervals from your local vault.
+            {tf.sub}
           </p>
         </div>
 
@@ -390,7 +456,7 @@ export default function FlashcardsPage() {
             onClick={() => setIsGenerateModalOpen(true)}
             className="h-10 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors cursor-pointer"
           >
-            Generate from Note
+            {tf.generateBtn}
           </button>
 
           <button
@@ -399,7 +465,7 @@ export default function FlashcardsPage() {
             className="h-10 px-4 border border-[var(--border)] hover:border-[var(--text-primary)] text-sm font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Add Card</span>
+            <span>{tf.addCardBtn}</span>
           </button>
         </div>
       </header>
@@ -450,7 +516,7 @@ export default function FlashcardsPage() {
         <div className="p-6 flex flex-col justify-between gap-3">
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-mono text-xs text-[var(--text-muted)]">
-              Mastery
+              {tf.mastery}
             </span>
             <span className="font-mono text-xs text-[var(--text-secondary)]">
               {box3Count}/{totalCards}
@@ -489,7 +555,7 @@ export default function FlashcardsPage() {
                 : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             }`}
           >
-            <span>All ({cards.length})</span>
+            <span>{tf.allTab(cards.length)}</span>
             {selectedTopic === null && (
               <motion.span
                 layoutId="wf-deck-topic-line"
@@ -555,7 +621,7 @@ export default function FlashcardsPage() {
                 className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer py-1"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                <span>Previous</span>
+                <span>{tf.previous}</span>
               </button>
 
               <span className="font-mono">
@@ -569,7 +635,7 @@ export default function FlashcardsPage() {
                 onClick={goNext}
                 className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer py-1"
               >
-                <span>Next</span>
+                <span>{tf.next}</span>
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -614,11 +680,10 @@ export default function FlashcardsPage() {
                   <div className="flex items-center justify-between text-xs text-[var(--text-muted)] pt-4 border-t border-[var(--border)]">
                     <span className="inline-flex items-center gap-1.5">
                       <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Click card or press Space to flip</span>
+                      <span>{tf.flipHint}</span>
                     </span>
                     <span className="font-mono">
-                      {activeCard.reviewsCount}{" "}
-                      {activeCard.reviewsCount === 1 ? "review" : "reviews"}
+                      {tf.reviews(activeCard.reviewsCount)}
                     </span>
                   </div>
                 </div>
@@ -626,7 +691,7 @@ export default function FlashcardsPage() {
                 {/* Back Face */}
                 <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 p-8 sm:p-10 bg-[var(--bg-primary)] border border-[var(--text-primary)] dark:border-[var(--accent-lime)] flex flex-col justify-between">
                   <div className="flex items-center justify-between text-xs font-mono text-[var(--text-muted)] pb-4 border-b border-[var(--border)]">
-                    <span className="text-[var(--text-primary)]">Answer</span>
+                    <span className="text-[var(--text-primary)]">{tf.answerLabel}</span>
                     <span>{activeCard.topic}</span>
                   </div>
 
@@ -637,7 +702,7 @@ export default function FlashcardsPage() {
                   </div>
 
                   <div className="text-xs text-[var(--text-muted)] pt-4 border-t border-[var(--border)] flex items-center justify-between">
-                    <span>Rate recall below (keys 1 · 2 · 3)</span>
+                    <span>{tf.rateHint}</span>
                     <span className="font-mono">Box 0{activeCard.box}</span>
                   </div>
                 </div>
@@ -657,13 +722,13 @@ export default function FlashcardsPage() {
                     className="py-3.5 px-4 text-left hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer group"
                   >
                     <div className="flex items-baseline justify-between text-sm font-medium text-[var(--text-primary)]">
-                      <span>Again</span>
+                      <span>{tf.again}</span>
                       <span className="font-mono text-[11px] text-[var(--text-muted)]">
                         1
                       </span>
                     </div>
                     <span className="text-xs text-[var(--text-muted)]">
-                      1-day interval
+                      {tf.againSub}
                     </span>
                   </button>
 
@@ -676,13 +741,13 @@ export default function FlashcardsPage() {
                     className="py-3.5 px-4 text-left hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
                   >
                     <div className="flex items-baseline justify-between text-sm font-medium text-[var(--text-primary)]">
-                      <span>Good</span>
+                      <span>{tf.good}</span>
                       <span className="font-mono text-[11px] text-[var(--text-muted)]">
                         2
                       </span>
                     </div>
                     <span className="text-xs text-[var(--text-muted)]">
-                      3-day interval
+                      {tf.goodSub}
                     </span>
                   </button>
 
@@ -695,15 +760,15 @@ export default function FlashcardsPage() {
                     className="py-3.5 px-4 text-left bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] transition-colors cursor-pointer"
                   >
                     <div className="flex items-baseline justify-between text-sm font-medium">
-                      <span>Easy</span>
+                      <span>{tf.easy}</span>
                       <span className="font-mono text-[11px] opacity-75">3</span>
                     </div>
-                    <span className="text-xs opacity-80">7-day mastery</span>
+                    <span className="text-xs opacity-80">{tf.easySub}</span>
                   </button>
                 </div>
               ) : (
                 <p className="text-xs font-mono text-[var(--text-muted)]">
-                  Space to reveal · ← → to browse deck
+                  {tf.kbdHint}
                 </p>
               )}
             </div>
@@ -740,73 +805,193 @@ export default function FlashcardsPage() {
         )}
       </section>
 
-      {/* Deck Index Ledger */}
+      {/* Deck Index & 30-Day Trash Ledger */}
       <section aria-label="Full flashcard deck index" className="pt-6 space-y-4">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
-            Deck Index ({cards.length})
-          </h2>
-          <button
-            type="button"
-            onClick={resetDeckToSeeds}
-            className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 underline underline-offset-4 cursor-pointer"
-          >
-            <RotateCw className="w-3 h-3" aria-hidden="true" />
-            <span>Reset sample cards</span>
-          </button>
-        </div>
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)]">
+          <div className="flex items-center gap-6" role="tablist" aria-label="Deck index view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={deckIndexView === "deck"}
+              onClick={() => {
+                setDeckIndexView("deck");
+                setConfirmEmptyTrash(false);
+              }}
+              className={`relative pb-3 font-serif text-2xl font-normal transition-colors cursor-pointer ${
+                deckIndexView === "deck"
+                  ? "text-[var(--text-primary)]"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <span>{tf.deckIndexTab(cards.length)}</span>
+              {deckIndexView === "deck" && (
+                <span className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]" />
+              )}
+            </button>
 
-        <div className="border-t border-b border-[var(--border)] divide-y divide-[var(--border)]/70">
-          {cards.map((c, idx) => {
-            const isCurrent = activeCard?.id === c.id;
-            return (
-              <div
-                key={c.id}
-                onClick={() => jumpToCard(c.id)}
-                className={`py-3.5 px-2 -mx-2 flex items-start justify-between gap-4 cursor-pointer transition-colors group border-l-2 ${
-                  isCurrent
-                    ? "border-l-[var(--text-primary)] dark:border-l-[var(--accent-lime)] bg-[var(--bg-secondary)]/55"
-                    : "border-l-transparent hover:bg-[var(--bg-secondary)]/40"
-                }`}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={deckIndexView === "trash"}
+              onClick={() => setDeckIndexView("trash")}
+              className={`relative pb-3 font-serif text-2xl font-normal transition-colors cursor-pointer ${
+                deckIndexView === "trash"
+                  ? "text-[var(--text-primary)]"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <span>{tf.trashTab(trashedCards.length)}</span>
+              {deckIndexView === "trash" && (
+                <span className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--text-primary)] dark:bg-[var(--accent-lime)]" />
+              )}
+            </button>
+          </div>
+
+          <div className="pb-3 flex items-center gap-3">
+            {deckIndexView === "deck" ? (
+              <button
+                type="button"
+                onClick={resetDeckToSeeds}
+                className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 underline underline-offset-4 cursor-pointer"
               >
-                <div className="flex items-baseline gap-3 min-w-0 flex-1">
-                  <span className="font-mono text-xs text-[var(--text-muted)] shrink-0">
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="font-serif text-base text-[var(--text-primary)] line-clamp-1">
-                      {c.question}
-                    </div>
-                    <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
-                      {c.answer}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0 pt-0.5">
-                  <span className="hidden sm:inline font-mono text-[11px] text-[var(--text-muted)]">
-                    {c.topic}
-                  </span>
-                  <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-                    Box 0{c.box}
-                  </span>
+                <RotateCw className="w-3 h-3" aria-hidden="true" />
+                <span>{tf.resetSampleCards}</span>
+              </button>
+            ) : (
+              <>
+                <span className="text-xs font-mono text-[var(--text-muted)]">
+                  {tf.autoPurge(TRASH_RETENTION_DAYS)}
+                </span>
+                {trashedCards.length > 0 && (
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteCard(c.id);
-                    }}
-                    aria-label="Delete card"
-                    className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-[var(--accent-rose)] transition-opacity cursor-pointer"
-                    title="Delete card"
+                    onClick={handleEmptyCardsTrash}
+                    className={`h-8 px-3 border text-xs font-medium transition-colors cursor-pointer ${
+                      confirmEmptyTrash
+                        ? "border-[var(--accent-rose)] bg-[var(--accent-rose)] text-white"
+                        : "border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent-rose)] hover:text-[var(--accent-rose)]"
+                    }`}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    {confirmEmptyTrash
+                      ? tf.confirmEmpty(trashedCards.length)
+                      : tf.emptyTrash}
                   </button>
-                </div>
-              </div>
-            );
-          })}
+                )}
+              </>
+            )}
+          </div>
         </div>
+
+        {deckIndexView === "deck" ? (
+          <div className="border-b border-[var(--border)] divide-y divide-[var(--border)]/70">
+            {cards.map((c, idx) => {
+              const isCurrent = activeCard?.id === c.id;
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => jumpToCard(c.id)}
+                  className={`py-3.5 px-2 -mx-2 flex items-start justify-between gap-4 cursor-pointer transition-colors group border-l-2 ${
+                    isCurrent
+                      ? "border-l-[var(--text-primary)] dark:border-l-[var(--accent-lime)] bg-[var(--bg-secondary)]/55"
+                      : "border-l-transparent hover:bg-[var(--bg-secondary)]/40"
+                  }`}
+                >
+                  <div className="flex items-baseline gap-3 min-w-0 flex-1">
+                    <span className="font-mono text-xs text-[var(--text-muted)] shrink-0">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="font-serif text-base text-[var(--text-primary)] line-clamp-1">
+                        {c.question}
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
+                        {c.answer}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0 pt-0.5">
+                    <span className="hidden sm:inline font-mono text-[11px] text-[var(--text-muted)]">
+                      {c.topic}
+                    </span>
+                    <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                      Box 0{c.box}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteCard(c.id, e)}
+                      aria-label="Move card to Trash"
+                      className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-[var(--accent-rose)] transition-opacity cursor-pointer"
+                      title="Move to Trash (30 days)"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="border-b border-[var(--border)] divide-y divide-[var(--border)]/70">
+            {trashedCards.length === 0 ? (
+              <div className="py-10 text-center text-sm text-[var(--text-muted)]">
+                No cards in Trash. Deleted flashcards remain recoverable here for {TRASH_RETENTION_DAYS} days.
+              </div>
+            ) : (
+              trashedCards.map((c, idx) => (
+                <div
+                  key={c.id}
+                  className="py-3.5 px-2 -mx-2 flex items-start justify-between gap-4 hover:bg-[var(--bg-secondary)]/35 transition-colors"
+                >
+                  <div className="flex items-baseline gap-3 min-w-0 flex-1">
+                    <span className="font-mono text-xs text-[var(--text-muted)] shrink-0">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="font-serif text-base text-[var(--text-primary)] line-clamp-1">
+                        {c.question}
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
+                        {c.answer}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0 pt-0.5">
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      {formatTrashCountdown(c.deletedAt)}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        restoreCard(c.id);
+                        toast.success("Card restored to deck");
+                      }}
+                      className="h-7 px-2.5 border border-[var(--border)] hover:border-[var(--text-primary)] text-xs text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                      <span>Restore</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        permanentlyDeleteCard(c.id);
+                        toast.info("Card permanently deleted");
+                      }}
+                      aria-label="Delete card permanently"
+                      title="Delete permanently"
+                      className="h-7 w-7 border border-[var(--border)] hover:border-[var(--accent-rose)] text-[var(--text-muted)] hover:text-[var(--accent-rose)] inline-flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </section>
 
       {/* MODAL 1: 2-Step Generate & Review Flashcards from Note */}
@@ -828,13 +1013,13 @@ export default function FlashcardsPage() {
               <div>
                 <h3 className="font-serif text-xl font-normal text-[var(--text-primary)]">
                   {generatedDrafts.length > 0
-                    ? `Review Generated Cards (${validDraftCards.length})`
-                    : "Generate from Note"}
+                    ? tf.modalReviewTitle(validDraftCards.length)
+                    : tf.modalGenTitle}
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
                   {generatedDrafts.length > 0
-                    ? "Edit questions, refine answers, or discard weak prompts before committing to Box 01."
-                    : "Select a vault note to draft active-recall cards via sanitized Firebase AI Logic."}
+                    ? tf.modalReviewSub
+                    : tf.modalGenSub}
                 </p>
               </div>
               <button
@@ -892,7 +1077,7 @@ export default function FlashcardsPage() {
                       />
                     )}
                     <span>
-                      {isGeneratingAi ? "Drafting cards..." : "Generate Drafts"}
+                      {isGeneratingAi ? tf.drafting : tf.generateDrafts}
                     </span>
                   </button>
                 </div>
@@ -1021,8 +1206,7 @@ export default function FlashcardsPage() {
                       disabled={validDraftCards.length === 0}
                       className="h-9 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium cursor-pointer disabled:opacity-40"
                     >
-                      Save {validDraftCards.length}{" "}
-                      {validDraftCards.length === 1 ? "Card" : "Cards"} to Deck
+                      {tf.saveToDeck(validDraftCards.length)}
                     </button>
                   </div>
                 </div>

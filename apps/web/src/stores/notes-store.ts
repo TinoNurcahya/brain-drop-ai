@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { Note } from "@braindrop/core";
 import { DEMO_SANDBOX_NOTES } from "@/lib/demo-fixtures";
+import { isExpiredTrash } from "@/lib/trash-utils";
 
 const PERSONAL_NOTES_BACKUP_KEY = "braindrop_personal_notes_backup";
 
@@ -10,6 +11,10 @@ export interface NoteStoreItem extends Omit<Note, "createdAt" | "updatedAt"> {
   updatedAt: string;
   aiMode?: "on-device" | "cloud" | "simulated";
   aiLatencyMs?: number;
+}
+
+export interface TrashedNoteItem extends NoteStoreItem {
+  deletedAt: string;
 }
 
 const INITIAL_SEED_NOTES: NoteStoreItem[] = [
@@ -236,6 +241,7 @@ Engineering a high-performance hybrid monorepo containing multiple packages (\`@
 
 interface NotesState {
   notes: NoteStoreItem[];
+  trashedNotes: TrashedNoteItem[];
   activeNoteId: string | null;
   searchQuery: string;
   selectedTag: string | null;
@@ -264,6 +270,10 @@ interface NotesState {
   importClipsFromApi: () => Promise<number>;
   updateNote: (id: string, updates: Partial<NoteStoreItem>) => void;
   deleteNote: (id: string) => void;
+  restoreNote: (id: string) => void;
+  permanentlyDeleteNote: (id: string) => void;
+  emptyNotesTrash: () => void;
+  purgeExpiredNotesTrash: () => number;
   linkNotes: (noteIdA: string, noteIdB: string) => void;
   addTagToNote: (noteId: string, tag: string) => void;
   removeTagFromNote: (noteId: string, tag: string) => void;
@@ -277,6 +287,7 @@ export const useNotesStore = create<NotesState>()(
   persist(
     (set, get) => ({
       notes: INITIAL_SEED_NOTES,
+      trashedNotes: [],
       activeNoteId: "note-1",
       searchQuery: "",
       selectedTag: null,
@@ -429,19 +440,106 @@ export const useNotesStore = create<NotesState>()(
         }, 500);
       },
 
+      // Soft-delete: moves note into 30-day Trash
       deleteNote: (id) => {
         set((state) => {
+          const target = state.notes.find((n) => n.id === id);
+          if (!target) return state;
+
           const remainingNotes = state.notes.filter((n) => n.id !== id);
           const nextActiveId =
             state.activeNoteId === id
               ? remainingNotes[0]?.id ?? null
               : state.activeNoteId;
 
+          const trashedEntry: TrashedNoteItem = {
+            ...target,
+            deletedAt: new Date().toISOString(),
+          };
+
           return {
             notes: remainingNotes,
+            trashedNotes: [
+              trashedEntry,
+              ...state.trashedNotes.filter((t) => t.id !== id),
+            ],
             activeNoteId: nextActiveId,
           };
         });
+      },
+
+      restoreNote: (id) => {
+        set((state) => {
+          const target = state.trashedNotes.find((t) => t.id === id);
+          if (!target) return state;
+
+          const { deletedAt: _removed, ...restored } = target;
+          return {
+            notes: [
+              { ...restored, updatedAt: new Date().toISOString() },
+              ...state.notes.filter((n) => n.id !== id),
+            ],
+            trashedNotes: state.trashedNotes.filter((t) => t.id !== id),
+            activeNoteId: restored.id,
+          };
+        });
+      },
+
+      permanentlyDeleteNote: (id) => {
+        set((state) => ({
+          trashedNotes: state.trashedNotes.filter((t) => t.id !== id),
+          notes: state.notes.map((n) =>
+            n.linkedNoteIds?.includes(id)
+              ? {
+                  ...n,
+                  linkedNoteIds: n.linkedNoteIds.filter((lid) => lid !== id),
+                }
+              : n
+          ),
+        }));
+      },
+
+      emptyNotesTrash: () => {
+        set((state) => {
+          const purgedIds = new Set(state.trashedNotes.map((t) => t.id));
+          return {
+            trashedNotes: [],
+            notes: state.notes.map((n) =>
+              n.linkedNoteIds?.some((lid) => purgedIds.has(lid))
+                ? {
+                    ...n,
+                    linkedNoteIds: n.linkedNoteIds.filter(
+                      (lid) => !purgedIds.has(lid)
+                    ),
+                  }
+                : n
+            ),
+          };
+        });
+      },
+
+      purgeExpiredNotesTrash: () => {
+        const current = get().trashedNotes;
+        const nowMs = Date.now();
+        const expiredIds = new Set(
+          current.filter((t) => isExpiredTrash(t.deletedAt, nowMs)).map((t) => t.id)
+        );
+        if (expiredIds.size === 0) return 0;
+
+        set((state) => ({
+          trashedNotes: state.trashedNotes.filter((t) => !expiredIds.has(t.id)),
+          notes: state.notes.map((n) =>
+            n.linkedNoteIds?.some((lid) => expiredIds.has(lid))
+              ? {
+                  ...n,
+                  linkedNoteIds: n.linkedNoteIds.filter(
+                    (lid) => !expiredIds.has(lid)
+                  ),
+                }
+              : n
+          ),
+        }));
+        return expiredIds.size;
       },
 
       linkNotes: (noteIdA, noteIdB) => {
@@ -520,6 +618,7 @@ export const useNotesStore = create<NotesState>()(
               PERSONAL_NOTES_BACKUP_KEY,
               JSON.stringify({
                 notes: current.notes,
+                trashedNotes: current.trashedNotes,
                 activeNoteId: current.activeNoteId,
               })
             );
@@ -530,6 +629,7 @@ export const useNotesStore = create<NotesState>()(
 
         set({
           notes: DEMO_SANDBOX_NOTES,
+          trashedNotes: [],
           activeNoteId: DEMO_SANDBOX_NOTES[0]?.id ?? null,
           searchQuery: "",
           selectedTag: null,
@@ -541,6 +641,7 @@ export const useNotesStore = create<NotesState>()(
       resetDemoSandbox: () => {
         set({
           notes: DEMO_SANDBOX_NOTES,
+          trashedNotes: [],
           activeNoteId: DEMO_SANDBOX_NOTES[0]?.id ?? null,
           searchQuery: "",
           selectedTag: null,
@@ -551,6 +652,7 @@ export const useNotesStore = create<NotesState>()(
 
       exitDemoSandbox: () => {
         let restoredNotes: NoteStoreItem[] | null = null;
+        let restoredTrash: TrashedNoteItem[] = [];
         let restoredActiveId: string | null = null;
 
         if (typeof window !== "undefined") {
@@ -559,12 +661,18 @@ export const useNotesStore = create<NotesState>()(
             if (raw) {
               const parsed = JSON.parse(raw) as {
                 notes?: NoteStoreItem[];
+                trashedNotes?: TrashedNoteItem[];
                 activeNoteId?: string | null;
               };
               if (Array.isArray(parsed.notes) && parsed.notes.length > 0) {
                 restoredNotes = parsed.notes;
                 restoredActiveId =
                   parsed.activeNoteId ?? parsed.notes[0]?.id ?? null;
+              }
+              if (Array.isArray(parsed.trashedNotes)) {
+                restoredTrash = parsed.trashedNotes.filter(
+                  (t) => !isExpiredTrash(t.deletedAt)
+                );
               }
               sessionStorage.removeItem(PERSONAL_NOTES_BACKUP_KEY);
             }
@@ -575,6 +683,7 @@ export const useNotesStore = create<NotesState>()(
 
         set({
           notes: restoredNotes ?? INITIAL_SEED_NOTES,
+          trashedNotes: restoredTrash,
           activeNoteId: restoredActiveId ?? "note-1",
           searchQuery: "",
           selectedTag: null,
@@ -588,9 +697,13 @@ export const useNotesStore = create<NotesState>()(
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         notes: state.notes,
+        trashedNotes: state.trashedNotes,
         activeNoteId: state.activeNoteId,
         isDemoMode: state.isDemoMode,
       }),
+      onRehydrateStorage: () => (state) => {
+        state?.purgeExpiredNotesTrash();
+      },
     }
   )
 );

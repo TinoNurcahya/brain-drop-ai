@@ -13,6 +13,8 @@ import {
 import { toast } from "sonner";
 import { useNotesStore, NoteStoreItem } from "@/stores/notes-store";
 import { useTelemetryStore } from "@/stores/telemetry-store";
+import { useLocale } from "@/components/layout/LocaleProvider";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 import { NaturalTypewriter } from "@/components/ui/NaturalTypewriter";
 
 type TargetLanguage =
@@ -47,6 +49,8 @@ interface AIInspectorProps {
 }
 
 export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) {
+  const { locale } = useLocale();
+  const ti = getWorkspaceCopy(locale).notes.inspector;
   const [newTagInput, setNewTagInput] = useState("");
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [isFindingRelated, setIsFindingRelated] = useState(false);
@@ -442,15 +446,15 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
         <h2 className="font-serif text-base font-medium text-[var(--text-primary)]">
-          Local Inspector
+          {ti.heading}
         </h2>
         <button
           type="button"
           onClick={onAnalyze}
           disabled={isAnalyzing}
           className="p-1.5 border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] transition-colors disabled:opacity-40 cursor-pointer"
-          title="Re-run analysis"
-          aria-label="Re-run analysis"
+          title={ti.reRun}
+          aria-label={ti.reRun}
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${isAnalyzing ? "animate-spin" : ""}`}
@@ -462,27 +466,25 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
         {/* Runtime Telemetry Readout */}
         <div className="p-3.5 bg-[var(--bg-primary)] border border-[var(--border)] space-y-2">
           <div className="flex items-center justify-between text-xs gap-2">
-            <span className="text-[var(--text-muted)]">Engine</span>
+            <span className="text-[var(--text-muted)]">{ti.engine}</span>
             <span className="font-mono text-[11px] text-[var(--text-primary)]">
               {modeLabel}
             </span>
           </div>
 
           <div className="flex items-center justify-between text-xs gap-2">
-            <span className="text-[var(--text-muted)]">Latency</span>
+            <span className="text-[var(--text-muted)]">{ti.latency}</span>
             <span className="font-mono text-[11px] text-[var(--text-primary)]">
               {note.aiLatencyMs
                 ? `${note.aiLatencyMs} ms`
                 : isAnalyzing
-                  ? "measuring..."
+                  ? ti.measuring
                   : "< 45 ms"}
             </span>
           </div>
 
           <p className="text-xs text-[var(--text-secondary)] pt-2 border-t border-[var(--border)]/70">
-            {note.aiMode === "cloud"
-              ? "Sanitized client-side before cloud synthesis."
-              : "Processed locally inside browser memory."}
+            {note.aiMode === "cloud" ? ti.cloudNote : ti.localNote}
           </p>
         </div>
 
@@ -490,7 +492,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-medium text-[var(--text-primary)]">
-              Summary
+              {ti.summary}
             </h3>
             <div className="flex items-center gap-3 text-xs">
               <button
@@ -499,7 +501,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
                 disabled={isSimplifying}
                 className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-4 decoration-[var(--border-hover)] disabled:opacity-40 cursor-pointer"
               >
-                {isSimplifying ? "Simplifying..." : "Simplify"}
+                {isSimplifying ? ti.simplifying : ti.simplify}
               </button>
 
               {note.summary && (
@@ -507,14 +509,14 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
                   type="button"
                   onClick={handleCopySummary}
                   className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
-                  title="Copy summary"
+                  title={ti.copy}
                 >
                   {copiedSummary ? (
                     <Check className="w-3 h-3" aria-hidden="true" />
                   ) : (
                     <Copy className="w-3 h-3" aria-hidden="true" />
                   )}
-                  <span>{copiedSummary ? "Copied" : "Copy"}</span>
+                  <span>{copiedSummary ? ti.copied : ti.copy}</span>
                 </button>
               )}
             </div>
@@ -523,7 +525,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
           <div className="p-3.5 bg-[var(--bg-primary)] border border-[var(--border)] min-h-[82px]">
             {isAnalyzing ? (
               <p className="text-xs font-mono text-[var(--text-muted)]">
-                Extracting summary...
+                {ti.extracting}
               </p>
             ) : note.summary ? (
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
@@ -531,7 +533,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
               </p>
             ) : (
               <p className="text-sm text-[var(--text-muted)]">
-                Keep writing or refresh to generate a concise local summary.
+                {ti.summaryEmpty}
               </p>
             )}
           </div>
@@ -541,10 +543,10 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
         <section className="space-y-2.5 pt-2 border-t border-[var(--border)]">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium text-[var(--text-primary)]">
-              Transform Manuscript
+              {ti.transformHeading}
             </h3>
             <span className="text-[11px] font-mono text-[var(--text-muted)]">
-              Safe preview
+              {ti.safePreview}
             </span>
           </div>
 
@@ -555,10 +557,10 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
             className="w-full py-2 px-3 bg-[var(--bg-primary)] border border-[var(--border)] hover:border-[var(--text-primary)] text-xs font-medium text-[var(--text-primary)] transition-colors disabled:opacity-40 cursor-pointer flex items-center justify-between"
           >
             <span>
-              {isExpanding ? "Expanding manuscript..." : "Expand Note"}
+              {isExpanding ? ti.expanding : ti.expandNote}
             </span>
             <span className="font-mono text-[11px] text-[var(--text-muted)]">
-              Depth +
+              {ti.depthBadge}
             </span>
           </button>
 
@@ -585,7 +587,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
               disabled={isExpanding || isTranslating}
               className="h-8 px-3 bg-[var(--bg-primary)] border border-[var(--border)] hover:border-[var(--text-primary)] text-xs font-medium text-[var(--text-primary)] transition-colors disabled:opacity-40 cursor-pointer shrink-0"
             >
-              {isTranslating ? "Translating..." : "Translate"}
+              {isTranslating ? ti.translating : ti.translate}
             </button>
           </div>
 
@@ -595,8 +597,8 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-[var(--text-primary)]">
                     {transformPreview.action === "expand"
-                      ? "Expanded Draft"
-                      : `Translated · ${transformPreview.targetLanguage}`}
+                      ? ti.expandedDraft
+                      : ti.translatedDraft(transformPreview.targetLanguage || "")}
                   </div>
                   <div className="font-mono text-[10px] text-[var(--text-muted)] truncate mt-0.5">
                     {transformPreview.engineLabel} · {transformPreview.latencyMs}ms
@@ -621,25 +623,22 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
                   type="button"
                   onClick={() => handleApplyTransform("append")}
                   className="py-1.5 px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
-                  title="Append below current note"
                 >
-                  Append
+                  {ti.append}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleApplyTransform("replace")}
                   className="py-1.5 px-2 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
-                  title="Replace current note content"
                 >
-                  Replace
+                  {ti.replace}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleApplyTransform("new")}
                   className="py-1.5 px-2 text-[11px] font-medium bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] transition-colors cursor-pointer"
-                  title="Save as a new linked note"
                 >
-                  Save New
+                  {ti.saveNew}
                 </button>
               </div>
             </div>
@@ -650,7 +649,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
         <section className="space-y-2.5 pt-2 border-t border-[var(--border)]">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium text-[var(--text-primary)]">
-              Tags
+              {ti.tags}
             </h3>
             <span className="text-[11px] font-mono text-[var(--text-muted)]">
               {note.tags.length}
@@ -688,7 +687,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
           <form onSubmit={handleAddTag} className="flex gap-1.5">
             <input
               type="text"
-              placeholder="Add tag..."
+              placeholder={ti.addTagPlaceholder}
               value={newTagInput}
               onChange={(e) => setNewTagInput(e.target.value)}
               className="flex-1 px-2.5 py-1.5 text-xs bg-[var(--bg-primary)] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)]"
@@ -708,7 +707,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
         <section className="space-y-2.5 pt-2 border-t border-[var(--border)]">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium text-[var(--text-primary)]">
-              Connected Notes
+              {ti.connectedNotes}
             </h3>
             <span className="text-[11px] font-mono text-[var(--text-muted)]">
               {linkedNotes.length}
@@ -721,7 +720,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
             disabled={isFindingRelated}
             className="w-full py-2 px-3 bg-[var(--bg-primary)] border border-[var(--border)] hover:border-[var(--text-primary)] text-xs font-medium text-[var(--text-primary)] transition-colors disabled:opacity-40 cursor-pointer"
           >
-            {isFindingRelated ? "Scanning local vault..." : "Find related notes"}
+            {isFindingRelated ? ti.scanning : ti.findRelated}
           </button>
 
           {linkedNotes.length > 0 ? (
@@ -745,7 +744,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
             </div>
           ) : (
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              No direct connections yet. Scan locally to link related notes in your graph.
+              {ti.noConnections}
             </p>
           )}
         </section>
@@ -756,7 +755,7 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
             href="/flashcards"
             className="w-full py-2.5 px-3 bg-[var(--bg-primary)] border border-[var(--border)] hover:border-[var(--text-primary)] text-xs font-medium text-[var(--text-primary)] transition-colors flex items-center justify-between"
           >
-            <span>Open Flashcards Deck</span>
+            <span>{ti.openFlashcards}</span>
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         </div>

@@ -4,10 +4,14 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X, ArrowUpRight, ArrowRight } from "lucide-react";
 import { useNotesStore, NoteStoreItem } from "@/stores/notes-store";
+import { useLocale } from "@/components/layout/LocaleProvider";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 import { KnowledgeGraphCanvas } from "@/components/graph/KnowledgeGraphCanvas";
 
 export default function GraphPage() {
   const router = useRouter();
+  const { locale } = useLocale();
+  const tg = getWorkspaceCopy(locale).graph;
   const { notes, isDemoMode, setActiveNoteId, resetToSeeds } = useNotesStore();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -70,10 +74,10 @@ export default function GraphPage() {
       <header className="px-5 sm:px-8 py-3 border-b border-[var(--border)] bg-[var(--bg-primary)] flex flex-wrap items-center justify-between gap-4 shrink-0 z-10">
         <div className="flex items-baseline gap-4 flex-wrap">
           <h1 className="font-serif text-xl sm:text-2xl font-normal tracking-tight text-[var(--text-primary)]">
-            Constellation Graph
+            {tg.heading}
           </h1>
           <span className="font-mono text-xs text-[var(--text-muted)]">
-            {notes.length} notes · {edgeCount} links · {allTags.length} topics
+            {tg.stats(notes.length, edgeCount, allTags.length)}
           </span>
         </div>
 
@@ -86,7 +90,7 @@ export default function GraphPage() {
             />
             <input
               type="text"
-              placeholder="Filter nodes..."
+              placeholder={tg.filterPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="h-9 pl-8 pr-7 bg-[var(--bg-secondary)]/55 border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] w-44 sm:w-52 transition-colors"
@@ -111,7 +115,7 @@ export default function GraphPage() {
               onChange={(e) => setSelectedTag(e.target.value || null)}
               className="h-9 px-3 bg-[var(--bg-secondary)]/55 border border-[var(--border)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-highlight)] cursor-pointer"
             >
-              <option value="">All topics ({allTags.length})</option>
+              <option value="">{tg.allTopics(allTags.length)}</option>
               {allTags.map((t) => (
                 <option key={t} value={t}>
                   #{t}
@@ -138,7 +142,7 @@ export default function GraphPage() {
               }`}
               aria-hidden="true"
             />
-            <span>AI Links</span>
+            <span>{tg.aiLinks}</span>
           </button>
         </div>
       </header>
@@ -151,17 +155,17 @@ export default function GraphPage() {
         {notes.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-4">
             <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
-              Vault is empty
+              {tg.emptyTitle}
             </h2>
             <p className="text-sm text-[var(--text-secondary)] max-w-sm">
-              Your constellation links notes and clips automatically in browser memory. Restore the sample vault to explore.
+              {tg.emptySub}
             </p>
             <button
               type="button"
               onClick={resetToSeeds}
               className="h-10 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors cursor-pointer"
             >
-              Restore Sample Vault
+              {tg.restoreSample}
             </button>
           </div>
         ) : (

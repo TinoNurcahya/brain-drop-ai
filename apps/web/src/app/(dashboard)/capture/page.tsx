@@ -15,6 +15,8 @@ import {
 import { sanitize } from "@braindrop/core";
 import { toast } from "sonner";
 import { useNotesStore } from "@/stores/notes-store";
+import { useLocale } from "@/components/layout/LocaleProvider";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 
 type CaptureTab = "quick" | "url" | "voice";
 
@@ -38,6 +40,8 @@ interface AnalysisOutcome {
 export default function CapturePage() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
+  const { locale } = useLocale();
+  const tc = getWorkspaceCopy(locale).capture;
   const { notes, addClipNote, importClipsFromApi, setActiveNoteId } =
     useNotesStore();
 
@@ -416,10 +420,10 @@ ${scrapedData.excerpt}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-[var(--border)]">
         <div className="space-y-2 max-w-2xl">
           <h1 className="font-serif text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08] text-[var(--text-primary)]">
-            The Clipper Desk
+            {tc.heading}
           </h1>
           <p className="text-base text-[var(--text-secondary)] leading-relaxed">
-            Capture passages, raw thoughts, web articles, or spoken notes directly into IndexedDB — summarized and tagged locally first.
+            {tc.sub}
           </p>
         </div>
 
@@ -434,7 +438,7 @@ ${scrapedData.excerpt}
             aria-hidden="true"
           />
           <span>
-            {isSyncingExtension ? "Syncing..." : "Sync Extension Clips"}
+            {isSyncingExtension ? tc.syncing : tc.syncBtn}
           </span>
         </button>
       </header>
@@ -470,7 +474,7 @@ ${scrapedData.excerpt}
                 >
                   <span className="font-mono text-[11px] sm:text-xs">{tab.index}</span>
                   <span className="font-serif text-base sm:text-xl font-normal">
-                    {tab.label}
+                    {tc.tabs[tab.id]}
                   </span>
                   {active && (
                     <motion.span
@@ -489,11 +493,7 @@ ${scrapedData.excerpt}
             <div className="px-4 py-2.5 bg-[var(--bg-secondary)] border-l-2 border-l-[var(--accent-lime)] flex items-center justify-between gap-3 text-xs">
               <span className="inline-flex items-center gap-2 text-[var(--text-primary)]">
                 <Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {detectedPiiCount} sensitive{" "}
-                  {detectedPiiCount === 1 ? "field" : "fields"} detected — kept
-                  local and masked before any cloud synthesis.
-                </span>
+                <span>{tc.piiNotice(detectedPiiCount)}</span>
               </span>
               <span className="font-mono text-[var(--text-muted)] shrink-0">
                 @braindrop/core
@@ -517,7 +517,7 @@ ${scrapedData.excerpt}
                 <div className="border-b border-[var(--border)] pb-3">
                   <input
                     type="text"
-                    placeholder="Title (optional)..."
+                    placeholder={tc.quickTitlePlaceholder}
                     value={quickTitle}
                     onChange={(e) => setQuickTitle(e.target.value)}
                     className="w-full bg-transparent font-serif text-2xl sm:text-3xl font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
@@ -527,7 +527,7 @@ ${scrapedData.excerpt}
                 <div>
                   <textarea
                     rows={8}
-                    placeholder="Paste a passage, excerpt, or write a raw thought. Local AI extracts a summary and tags automatically..."
+                    placeholder={tc.quickBodyPlaceholder}
                     value={quickContent}
                     onChange={(e) => setQuickContent(e.target.value)}
                     className="w-full bg-transparent text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none resize-none"
@@ -537,7 +537,7 @@ ${scrapedData.excerpt}
                 <div className="border-t border-[var(--border)] pt-4 space-y-5">
                   <input
                     type="text"
-                    placeholder="Optional tags, comma-separated (e.g. research, local-ai, synthesis)"
+                    placeholder={tc.quickTagsPlaceholder}
                     value={quickTags}
                     onChange={(e) => setQuickTags(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-[var(--bg-secondary)]/55 border border-[var(--border)] text-sm font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-highlight)] transition-colors"
@@ -561,7 +561,7 @@ ${scrapedData.excerpt}
                         />
                       )}
                       <span>
-                        {isProcessing ? "Analyzing locally..." : "Capture to Vault"}
+                        {isProcessing ? tc.processing : tc.saveToVault}
                       </span>
                     </button>
                   </div>
@@ -606,7 +606,7 @@ ${scrapedData.excerpt}
                         aria-hidden="true"
                       />
                     ) : (
-                      <span>Fetch &amp; Extract</span>
+                      <span>{tc.extractBtn}</span>
                     )}
                   </button>
                 </form>
@@ -652,7 +652,7 @@ ${scrapedData.excerpt}
                         className="h-10 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-45"
                       >
                         <Check className="w-4 h-4" aria-hidden="true" />
-                        <span>Save to Vault</span>
+                        <span>{tc.saveClipBtn}</span>
                       </button>
                     </div>
                   </div>
@@ -750,7 +750,7 @@ ${scrapedData.excerpt}
                     rows={6}
                     value={voiceTranscript}
                     onChange={(e) => setVoiceTranscript(e.target.value)}
-                    placeholder="Dictated speech will appear here in real time. You can also edit or refine it before saving..."
+                    placeholder={tc.voicePlaceholder}
                     className="w-full bg-transparent text-base leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none resize-none"
                   />
                 </div>
@@ -769,7 +769,7 @@ ${scrapedData.excerpt}
                       />
                     )}
                     <span>
-                      {isProcessing ? "Saving..." : "Save Voice Note"}
+                      {isProcessing ? tc.processing : tc.saveVoiceBtn}
                     </span>
                   </button>
                 </div>
@@ -784,21 +784,21 @@ ${scrapedData.excerpt}
           <div className="space-y-4">
             <div className="flex items-baseline justify-between gap-4">
               <h2 className="font-serif text-xl font-normal text-[var(--text-primary)]">
-                Recent Captures
+                {tc.recentHeading}
               </h2>
               <button
                 type="button"
                 onClick={() => router.push("/notes")}
                 className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 underline underline-offset-4 cursor-pointer"
               >
-                <span>Open all in Notes</span>
+                <span>{tc.openInNotes}</span>
                 <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
 
             {recentCaptures.length === 0 ? (
               <p className="text-sm text-[var(--text-muted)] py-6 border-y border-[var(--border)]">
-                No captured clips yet. Save a quick note, URL, or voice memo on the left.
+                {tc.noCaptures}
               </p>
             ) : (
               <div className="border-t border-b border-[var(--border)] divide-y divide-[var(--border)]/70">

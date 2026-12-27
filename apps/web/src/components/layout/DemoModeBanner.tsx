@@ -9,6 +9,7 @@ import { useFlashcardStore } from "@/stores/flashcards-store";
 import { useTourStore } from "@/stores/tour-store";
 import { useLocale } from "@/components/layout/LocaleProvider";
 import { DEMO_TOUR_UI_COPY } from "@/lib/demo-tour-steps";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 
 export function DemoModeBanner() {
   const pathname = usePathname();
@@ -27,6 +28,7 @@ export function DemoModeBanner() {
   const resetTourSession = useTourStore((state) => state.resetTourSession);
   const { locale } = useLocale();
   const tourLabel = DEMO_TOUR_UI_COPY[locale === "id" ? "id" : "en"].tourLabel;
+  const tb = getWorkspaceCopy(locale).shell.demoBanner;
 
   useEffect(() => {
     setMounted(true);
@@ -39,8 +41,8 @@ export function DemoModeBanner() {
   const handleReset = () => {
     resetNotesDemo();
     resetCardsDemo();
-    toast.success("Evaluation fixture restored", {
-      description: "15 research notes and 12 Leitner study cards reset cleanly.",
+    toast.success(tb.toastResetTitle, {
+      description: tb.toastResetDesc,
     });
   };
 
@@ -49,8 +51,8 @@ export function DemoModeBanner() {
     resetTourSession();
     exitNotesDemo();
     exitCardsDemo();
-    toast.info("Exited Demo Sandbox", {
-      description: "Your personal local vault has been restored.",
+    toast.info(tb.toastExitTitle, {
+      description: tb.toastExitDesc,
     });
   };
 
@@ -67,10 +69,10 @@ export function DemoModeBanner() {
             aria-hidden="true"
           />
           <span className="font-medium text-[var(--text-primary)] shrink-0">
-            Demo Sandbox
+            {tb.title}
           </span>
           <span className="hidden sm:inline text-[var(--text-secondary)] truncate">
-            — {notesCount}-note evaluation vault active (personal vault backed up in session)
+            {tb.activeDetail(notesCount)}
           </span>
         </div>
 
@@ -82,7 +84,7 @@ export function DemoModeBanner() {
           >
             <Compass className="hidden sm:block w-3 h-3" aria-hidden="true" />
             <span className="hidden sm:inline">{tourLabel}</span>
-            <span className="sm:hidden">Tour</span>
+            <span className="sm:hidden">{tb.tourShort}</span>
           </button>
 
           <button
@@ -91,8 +93,8 @@ export function DemoModeBanner() {
             className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-4 decoration-[var(--border-hover)] transition-colors cursor-pointer"
           >
             <RotateCcw className="hidden sm:block w-3 h-3" aria-hidden="true" />
-            <span className="hidden sm:inline">Reset Fixture</span>
-            <span className="sm:hidden">Reset</span>
+            <span className="hidden sm:inline">{tb.resetFixture}</span>
+            <span className="sm:hidden">{tb.resetShort}</span>
           </button>
 
           <button
@@ -100,8 +102,8 @@ export function DemoModeBanner() {
             onClick={handleExit}
             className="h-6 px-2 sm:px-2.5 border border-[var(--border)] hover:border-[var(--text-primary)] bg-[var(--bg-primary)] text-[var(--text-primary)] inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
-            <span className="hidden sm:inline">Exit Demo</span>
-            <span className="sm:hidden">Exit</span>
+            <span className="hidden sm:inline">{tb.exitDemo}</span>
+            <span className="sm:hidden">{tb.exitShort}</span>
             <X className="w-3 h-3" aria-hidden="true" />
           </button>
         </div>

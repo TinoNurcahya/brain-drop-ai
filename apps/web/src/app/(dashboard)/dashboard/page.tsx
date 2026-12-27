@@ -12,6 +12,8 @@ import {
   useTelemetryStore,
   buildTelemetryAuditCsv,
 } from "@/stores/telemetry-store";
+import { useLocale } from "@/components/layout/LocaleProvider";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 import { RollingNumberCounter } from "@/components/ui/RollingNumberCounter";
 
 type AuditFilter = "all" | "local" | "cloud";
@@ -19,6 +21,8 @@ type AuditFilter = "all" | "local" | "cloud";
 export default function DashboardPage() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
+  const { locale } = useLocale();
+  const td = getWorkspaceCopy(locale).dashboard;
 
   const notes = useNotesStore((state) => state.notes);
   const isDemoMode = useNotesStore((state) => state.isDemoMode);
@@ -269,10 +273,10 @@ export default function DashboardPage() {
   };
 
   const vaultCounters = [
-    { label: "Vault Notes", value: metrics.totalNotes, href: "/notes", meta: "IndexedDB" },
-    { label: "Web Clips", value: metrics.totalClips, href: "/capture", meta: "Chrome MV3" },
-    { label: "Leitner Deck", value: metrics.totalFlashcards, href: "/flashcards", meta: "3-Box SRS" },
-    { label: "Graph Edges", value: metrics.totalConnections, href: "/graph", meta: "60 fps" },
+    { label: td.counters[0].label, value: metrics.totalNotes, href: "/notes", meta: td.counters[0].meta },
+    { label: td.counters[1].label, value: metrics.totalClips, href: "/capture", meta: td.counters[1].meta },
+    { label: td.counters[2].label, value: metrics.totalFlashcards, href: "/flashcards", meta: td.counters[2].meta },
+    { label: td.counters[3].label, value: metrics.totalConnections, href: "/graph", meta: td.counters[3].meta },
   ];
 
   const nanoBarWidth = Math.max(
@@ -291,10 +295,10 @@ export default function DashboardPage() {
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-[var(--border)]">
         <div className="space-y-2 max-w-2xl">
           <h1 className="font-serif text-3xl sm:text-5xl font-normal tracking-tight leading-[1.08] text-[var(--text-primary)]">
-            Telemetry &amp; Privacy Ledger
+            {td.heading}
           </h1>
           <p className="text-base text-[var(--text-secondary)] leading-relaxed">
-            Real-time accounting of on-device Gemini Nano execution, sanitized cloud fallback, and bytes kept locally inside your browser vault.
+            {td.sub}
           </p>
         </div>
 
@@ -304,7 +308,7 @@ export default function DashboardPage() {
               href="/demo"
               className="h-11 px-4 border border-[var(--border)] hover:border-[var(--text-primary)] text-sm font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-1.5"
             >
-              <span>Demo Sandbox</span>
+              <span>{td.demoSandboxBtn}</span>
               <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           )}
@@ -316,7 +320,7 @@ export default function DashboardPage() {
             className="h-11 px-5 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-sm font-medium transition-colors inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-45"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
-            <span>{isExporting ? "Exporting..." : "Export Vault (.md)"}</span>
+            <span>{isExporting ? td.exporting : td.exportVault}</span>
           </button>
         </div>
       </header>
@@ -334,15 +338,15 @@ export default function DashboardPage() {
                 <RollingNumberCounter value={metrics.onDeviceRatio} suffix="%" />
               </div>
               <p className="text-sm text-[var(--text-secondary)] mt-2.5">
-                On-device sovereignty ratio
+                {td.sovereigntyLabel}
               </p>
             </div>
 
             <div className="text-right font-mono text-xs text-[var(--text-muted)] space-y-1">
               <div className="text-[var(--text-primary)]">
-                {(metrics.bytesStored / 1024).toFixed(1)} KB local
+                {(metrics.bytesStored / 1024).toFixed(1)} KB {td.localBytesSuffix}
               </div>
-              <div>0 unmasked bytes</div>
+              <div>{td.zeroUnmasked}</div>
             </div>
           </div>
 
@@ -416,10 +420,10 @@ export default function DashboardPage() {
         <div className="lg:col-span-6 py-8 sm:py-10 lg:pr-10 space-y-6 border-b lg:border-b-0 lg:border-r border-[var(--border)]">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
-              Inference Latency
+              {td.latencyHeading}
             </h2>
             <span className="font-mono text-xs text-[var(--text-muted)]">
-              {metrics.speedupFactor}× faster locally
+              {td.fasterLocally(metrics.speedupFactor)}
             </span>
           </div>
 
@@ -428,7 +432,7 @@ export default function DashboardPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[var(--text-primary)]">
-                  On-Device (Gemini Nano)
+                  {td.onDeviceRow}
                 </span>
                 <span className="font-mono text-xs text-[var(--text-primary)]">
                   {metrics.avgOnDeviceLatency} ms
@@ -449,7 +453,7 @@ export default function DashboardPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[var(--text-secondary)]">
-                  Sanitized Cloud (Gemini 3.8 Flash)
+                  {td.cloudRow}
                 </span>
                 <span className="font-mono text-xs text-[var(--text-muted)]">
                   {metrics.avgCloudLatency} ms
@@ -468,7 +472,7 @@ export default function DashboardPage() {
           </div>
 
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed pt-1">
-            Routine tagging, summaries, and semantic matching complete inside Chrome memory without network round-trips. Cloud inference is reserved for multi-note synthesis after client redaction.
+            {td.latencyDesc}
           </p>
         </div>
 
@@ -476,10 +480,10 @@ export default function DashboardPage() {
         <div className="lg:col-span-6 py-8 sm:py-10 lg:pl-10 space-y-6">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
-              Vault Topics
+              {td.topicsHeading}
             </h2>
             <span className="font-mono text-xs text-[var(--text-muted)]">
-              {topicData.length} clusters
+              {td.clusters(topicData.length)}
             </span>
           </div>
 
@@ -530,11 +534,10 @@ export default function DashboardPage() {
       >
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
-            30-Day Vault Activity
+            {td.activityHeading}
           </h2>
           <span className="font-mono text-xs text-[var(--text-secondary)]">
-            Day {String(activeDay.day).padStart(2, "0")} · {activeDay.count}{" "}
-            {activeDay.count === 1 ? "entry" : "entries"}
+            {td.dayEntries(String(activeDay.day).padStart(2, "0"), activeDay.count)}
           </span>
         </div>
 
@@ -590,10 +593,10 @@ export default function DashboardPage() {
         >
           <div>
             <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
-              Hybrid Inference Audit Ledger
+              {td.ledgerHeading}
             </h2>
             <p className="text-sm text-[var(--text-secondary)] mt-1">
-              Inspect which engine processed each vault record. Click any entry to open it in Notes.
+              {td.ledgerSub}
             </p>
           </div>
 
@@ -605,14 +608,18 @@ export default function DashboardPage() {
             >
               {(
                 [
-                  { id: "all", label: `All (${notes.length})` },
+                  { id: "all", label: td.allTab(notes.length) },
                   {
                     id: "local",
-                    label: `On-Device (${notes.filter((n) => n.aiMode !== "cloud").length})`,
+                    label: td.localTab(
+                      notes.filter((n) => n.aiMode !== "cloud").length
+                    ),
                   },
                   {
                     id: "cloud",
-                    label: `Cloud (${notes.filter((n) => n.aiMode === "cloud").length})`,
+                    label: td.cloudTab(
+                      notes.filter((n) => n.aiMode === "cloud").length
+                    ),
                   },
                 ] as const
               ).map((tab) => {
@@ -652,8 +659,8 @@ export default function DashboardPage() {
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
                 {isExportingCsv
-                  ? "Exporting..."
-                  : `Export CSV (${telemetryRecords.length + notes.length})`}
+                  ? td.exporting
+                  : td.exportCsv(telemetryRecords.length + notes.length)}
               </span>
             </button>
           </div>
@@ -662,7 +669,7 @@ export default function DashboardPage() {
         <div className="border-t border-b border-[var(--border)] divide-y divide-[var(--border)]/70">
           {auditRows.length === 0 ? (
             <div className="py-10 text-center text-sm text-[var(--text-muted)]">
-              No vault records in this tier yet.
+              {td.emptyTier}
             </div>
           ) : (
             auditRows.map((note, idx) => {

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { DEMO_SANDBOX_CARDS } from "@/lib/demo-fixtures";
+import { isExpiredTrash } from "@/lib/trash-utils";
 
 const PERSONAL_CARDS_BACKUP_KEY = "braindrop_personal_cards_backup";
 
@@ -16,6 +17,10 @@ export interface FlashcardItem {
   lastReviewedAt?: string;
   nextReviewAt?: string;
   createdAt: string;
+}
+
+export interface TrashedFlashcardItem extends FlashcardItem {
+  deletedAt: string;
 }
 
 const INITIAL_SEED_CARDS: FlashcardItem[] = [
@@ -125,6 +130,7 @@ const INITIAL_SEED_CARDS: FlashcardItem[] = [
 
 interface FlashcardsState {
   cards: FlashcardItem[];
+  trashedCards: TrashedFlashcardItem[];
   selectedTopic: string | null;
   selectedBoxFilter: number | null;
   isDemoMode: boolean;
@@ -141,6 +147,10 @@ interface FlashcardsState {
     card: Omit<FlashcardItem, "id" | "box" | "reviewsCount" | "createdAt">
   ) => void;
   deleteCard: (id: string) => void;
+  restoreCard: (id: string) => void;
+  permanentlyDeleteCard: (id: string) => void;
+  emptyCardsTrash: () => void;
+  purgeExpiredCardsTrash: () => number;
   recordReview: (id: string, rating: "again" | "good" | "easy") => void;
   resetDeckToSeeds: () => void;
   enterDemoSandbox: () => void;
@@ -152,6 +162,7 @@ export const useFlashcardStore = create<FlashcardsState>()(
   persist(
     (set, get) => ({
       cards: INITIAL_SEED_CARDS,
+      trashedCards: [],
       selectedTopic: null,
       selectedBoxFilter: null,
       isDemoMode: false,
@@ -194,10 +205,61 @@ export const useFlashcardStore = create<FlashcardsState>()(
         }));
       },
 
+      // Soft-delete: moves card into 30-day Trash
       deleteCard: (id) => {
+        set((state) => {
+          const target = state.cards.find((c) => c.id === id);
+          if (!target) return state;
+
+          const trashedEntry: TrashedFlashcardItem = {
+            ...target,
+            deletedAt: new Date().toISOString(),
+          };
+
+          return {
+            cards: state.cards.filter((c) => c.id !== id),
+            trashedCards: [
+              trashedEntry,
+              ...state.trashedCards.filter((t) => t.id !== id),
+            ],
+          };
+        });
+      },
+
+      restoreCard: (id) => {
+        set((state) => {
+          const target = state.trashedCards.find((t) => t.id === id);
+          if (!target) return state;
+
+          const { deletedAt: _removed, ...restored } = target;
+          return {
+            cards: [restored, ...state.cards.filter((c) => c.id !== id)],
+            trashedCards: state.trashedCards.filter((t) => t.id !== id),
+          };
+        });
+      },
+
+      permanentlyDeleteCard: (id) => {
         set((state) => ({
-          cards: state.cards.filter((c) => c.id !== id),
+          trashedCards: state.trashedCards.filter((t) => t.id !== id),
         }));
+      },
+
+      emptyCardsTrash: () => {
+        set({ trashedCards: [] });
+      },
+
+      purgeExpiredCardsTrash: () => {
+        const current = get().trashedCards;
+        const nowMs = Date.now();
+        const remaining = current.filter(
+          (t) => !isExpiredTrash(t.deletedAt, nowMs)
+        );
+        const removed = current.length - remaining.length;
+        if (removed > 0) {
+          set({ trashedCards: remaining });
+        }
+        return removed;
       },
 
       recordReview: (id, rating) => {
@@ -245,7 +307,10 @@ export const useFlashcardStore = create<FlashcardsState>()(
           try {
             sessionStorage.setItem(
               PERSONAL_CARDS_BACKUP_KEY,
-              JSON.stringify(current.cards)
+              JSON.stringify({
+                cards: current.cards,
+                trashedCards: current.trashedCards,
+              })
             );
           } catch {
             // Ignore sessionStorage quota errors
@@ -254,6 +319,7 @@ export const useFlashcardStore = create<FlashcardsState>()(
 
         set({
           cards: DEMO_SANDBOX_CARDS,
+          trashedCards: [],
           selectedTopic: null,
           selectedBoxFilter: null,
           isDemoMode: true,
@@ -263,6 +329,7 @@ export const useFlashcardStore = create<FlashcardsState>()(
       resetDemoSandbox: () => {
         set({
           cards: DEMO_SANDBOX_CARDS,
+          trashedCards: [],
           selectedTopic: null,
           selectedBoxFilter: null,
           isDemoMode: true,
@@ -271,13 +338,28 @@ export const useFlashcardStore = create<FlashcardsState>()(
 
       exitDemoSandbox: () => {
         let restored: FlashcardItem[] | null = null;
+        let restoredTrash: TrashedFlashcardItem[] = [];
         if (typeof window !== "undefined") {
           try {
             const raw = sessionStorage.getItem(PERSONAL_CARDS_BACKUP_KEY);
             if (raw) {
-              const parsed = JSON.parse(raw) as FlashcardItem[];
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                restored = parsed;
+              const parsed = JSON.parse(raw) as
+                | FlashcardItem[]
+                | {
+                    cards?: FlashcardItem[];
+                    trashedCards?: TrashedFlashcardItem[];
+                  };
+              if (Array.isArray(parsed)) {
+                if (parsed.length > 0) restored = parsed;
+              } else {
+                if (Array.isArray(parsed.cards) && parsed.cards.length > 0) {
+                  restored = parsed.cards;
+                }
+                if (Array.isArray(parsed.trashedCards)) {
+                  restoredTrash = parsed.trashedCards.filter(
+                    (t) => !isExpiredTrash(t.deletedAt)
+                  );
+                }
               }
               sessionStorage.removeItem(PERSONAL_CARDS_BACKUP_KEY);
             }
@@ -288,6 +370,7 @@ export const useFlashcardStore = create<FlashcardsState>()(
 
         set({
           cards: restored ?? INITIAL_SEED_CARDS,
+          trashedCards: restoredTrash,
           selectedTopic: null,
           selectedBoxFilter: null,
           isDemoMode: false,
@@ -297,6 +380,9 @@ export const useFlashcardStore = create<FlashcardsState>()(
     {
       name: "braindrop_flashcards_storage",
       storage: createJSONStorage(() => localStorage),
+      onRehydrateStorage: () => (state) => {
+        state?.purgeExpiredCardsTrash();
+      },
     }
   )
 );

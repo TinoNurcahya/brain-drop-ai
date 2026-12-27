@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, Search } from "lucide-react";
+import { Menu, X, Search, Languages } from "lucide-react";
 import { initAppCheck } from "@/lib/firebase";
+import { useLocale } from "@/components/layout/LocaleProvider";
+import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 import { ThemeToggle } from "./ThemeProvider";
 import { DemoModeBanner, DemoModeSpacer } from "./DemoModeBanner";
 
@@ -18,6 +20,8 @@ const workspaceLinks = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const { locale, toggleLocale } = useLocale();
+  const t = getWorkspaceCopy(locale).shell;
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -69,7 +73,7 @@ export function Navbar() {
     <>
       <header className={headerClass}>
         <a href="#main-content" className="skip-link">
-          Skip to content
+          {t.skipToContent}
         </a>
         <nav className="site-nav" aria-label="Workspace navigation">
         <Link href="/" className="brand" aria-label="BrainDrop home">
@@ -103,10 +107,10 @@ export function Navbar() {
               window.dispatchEvent(new CustomEvent("open-command-palette"))
             }
             className="hidden sm:inline-flex items-center gap-2.5 h-[38px] px-3 border border-[var(--border)] bg-transparent text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
-            title="Open Command Palette (Cmd+K)"
+            title={t.searchTitle}
           >
             <Search size={14} aria-hidden="true" />
-            <span>Search</span>
+            <span>{t.searchBtn}</span>
             <kbd className="pl-1.5 text-[11px] font-mono text-[var(--text-muted)]">
               ⌘K
             </kbd>
@@ -118,7 +122,7 @@ export function Navbar() {
             ref={menuButton}
             type="button"
             className="mobile-menu-toggle"
-            aria-label={open ? "Close menu" : "Open menu"}
+            aria-label={open ? t.closeMenu : t.openMenu}
             aria-expanded={open}
             aria-controls="mobile-navigation"
             onClick={() => setOpen(!open)}
@@ -139,6 +143,23 @@ export function Navbar() {
                 {link.label}
               </Link>
             ))}
+
+            <button
+              type="button"
+              onClick={() => {
+                toggleLocale();
+                setOpen(false);
+              }}
+              className="mt-2 pt-2.5 border-t border-[var(--border)] flex items-center justify-between px-2.5 py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Languages size={15} aria-hidden="true" />
+                <span>{t.languageLabel}</span>
+              </span>
+              <span className="font-mono text-xs text-[var(--text-primary)]">
+                {locale === "id" ? "ID / EN" : "EN / ID"}
+              </span>
+            </button>
           </div>
         )}
       </nav>
