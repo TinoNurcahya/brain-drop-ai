@@ -6,8 +6,12 @@ import { FloatingTelemetryHUD } from "@/components/layout/FloatingTelemetryHUD";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { FluidCursor } from "@/components/layout/FluidCursor";
 import { DemoGuidedTour } from "@/components/layout/DemoGuidedTour";
+import { PwaServiceWorker } from "@/components/layout/PwaServiceWorker";
 import { WorkspaceCommandPalette } from "@/components/navigation/WorkspaceCommandPalette";
 import "./globals.css";
+
+const CANONICAL_APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL || "https://brain.tinonurcahya.dev";
 
 export const viewport: Viewport = {
   themeColor: "#fffcf8",
@@ -16,16 +20,26 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(CANONICAL_APP_URL),
   title: "BrainDrop AI — Your Second Brain, On-Device",
   description:
     "Privacy-first knowledge capture & research assistant powered by Chrome Built-in AI Gemini Nano and Gemini 3.8 Flash Hybrid Inference. Clip, organize, and synthesize your knowledge on-device.",
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
-    title: "BrainDrop AI — Intelligent Hybrid Knowledge Graph",
+    title: "BrainDrop AI — Your Second Brain, On-Device",
     description:
-      "Capture anything, forget nothing — a connected workspace for your notes, ideas, and study cards.",
-    url: "https://brain.tinonurcahya.dev",
+      "Capture anything, forget nothing — a sovereign local-first workspace for your notes, constellation graph, and Leitner study cards.",
+    url: CANONICAL_APP_URL,
     siteName: "BrainDrop AI",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "BrainDrop AI — Your Second Brain, On-Device",
+    description:
+      "Privacy-first knowledge vault powered by Chrome Built-in Gemini Nano, IndexedDB, and sanitized hybrid cloud synthesis.",
   },
   icons: {
     icon: "/icon.svg",
@@ -59,6 +73,7 @@ export default function RootLayout({
         <FloatingTelemetryHUD />
         <WorkspaceCommandPalette />
         <DemoGuidedTour />
+        <PwaServiceWorker />
         </LocaleProvider>
         </ThemeProvider>
       </body>
