@@ -1,4 +1,4 @@
-﻿# BrainDrop AI — Comparative Feature GAP Analysis
+# BrainDrop AI — Comparative Feature GAP Analysis
 
 > **Document Version:** 1.0  
 > **Status:** Strategic Product Analysis  
@@ -33,11 +33,11 @@ BrainDrop AI occupies a unique sweet spot in the knowledge management software l
 
 | Capability / Dimension | Notion AI | Obsidian + Plugins | Readwise Reader | Mem.ai | **BrainDrop AI** |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **On-Device AI Inference** | ❌ (100% Cloud) | ❌ (Requires API keys) | ❌ (100% Cloud) | ❌ (100% Cloud) | 🟢 **Gemini Nano 4** |
-| **Zero-Network Privacy** | ❌ (Data in Cloud) | 🟢 (Local Markdown) | ❌ (Data in Cloud) | ❌ (Data in Cloud) | 🟢 **Air-gapped by default** |
-| **Client-Side PII Sanitization** | ❌ None | ❌ None | ❌ None | ❌ None | 🟢 **Deterministic Regex** |
-| **Web Clipper Extension** | 🟡 Basic bookmark | ❌ Third-party plugin | 🟢 Excellent clipper | 🟡 Basic extension | 🟢 **MV3 with Floating Clip** |
-| **Interactive Knowledge Graph** | ❌ None | 🟢 Built-in graph | ❌ None | ❌ None | 🟢 **React Flow Graph** |
+| **On-Device AI Inference** | ❌ (100% Cloud) | ❌ (Requires API keys) | ❌ (100% Cloud) | ❌ (100% Cloud) | 🟢 **Chrome 138+ Gemini Nano** |
+| **Zero-Network Privacy** | ❌ (Data in Cloud) | 🟢 (Local Markdown) | ❌ (Data in Cloud) | ❌ (Data in Cloud) | 🟢 **IndexedDB Sovereign Vault** |
+| **Client-Side PII Sanitization** | ❌ None | ❌ None | ❌ None | ❌ None | 🟢 **8-Class Deterministic Redactor** |
+| **Web Clipper Extension** | 🟡 Basic bookmark | ❌ Third-party plugin | 🟢 Excellent clipper | 🟡 Basic extension | 🟢 **MV3 + Private Vault Bridge** |
+| **Interactive Knowledge Graph** | ❌ None | 🟢 Built-in graph | ❌ None | ❌ None | 🟢 **60 FPS Radial Constellation** |
 | **Flashcard Study Generation** | ❌ None | 🟡 Anki plugin setup | ❌ None | ❌ None | 🟢 **Built-in Leitner SRS** |
 | **Multi-Note AI Synthesis** | 🟡 Page-by-page | 🟡 Manual context copy | ❌ None | 🟢 Good synthesis | 🟢 **Gemini 3.8 Flash** |
 | **Real-time Telemetry HUD** | ❌ Hidden | ❌ None | ❌ None | ❌ None | 🟢 **Transparent Counter** |
@@ -70,11 +70,11 @@ BrainDrop AI occupies a unique sweet spot in the knowledge management software l
 - [x] **Privacy Telemetry HUD:** Persistent status bar displaying local-to-cloud operation ratios and bytes preserved.
 - [x] **Simulation Engine:** Seamless evaluation fallback for recruiters on browsers lacking Nano flags.
 
-### 4.2 Tier 2: Enhancements for Production Polish (Sprint 2–5)
-- [ ] **Full Tiptap Editor Extensions:** Code syntax highlighting, callout alert blocks, task checklists.
-- [ ] **React Flow Dynamic Physics:** Force-directed automatic node positioning with cluster color tags.
-- [ ] **Markdown ZIP Export:** 1-click archive download for total data portability and local backup.
-- [ ] **Offline PWA Manifest:** Full Progressive Web App installation for desktop and Android.
+### 4.2 Tier 2: Enhancements for Production Polish (Completed)
+- [x] **Full Tiptap Editor Extensions:** Markdown round-tripping, code blocks, blockquotes, links, floating bubble menu, and task checklists.
+- [x] **Deterministic Constellation Graph:** Radial topic-orbit canvas with 1-hop focus illumination, pan/zoom controls, and AI semantic bridges.
+- [x] **Markdown ZIP & Lossless JSON Backup/Restore:** 1-click `.zip` Obsidian-compatible archive, `.json` full snapshot, `.md` master export, `.csv` telemetry audit log, and cross-device `.json`/`.md` restore importer.
+- [x] **Offline PWA Manifest & Service Worker:** `manifest.webmanifest` + production App Shell service worker (`public/sw.js`) for offline resilience.
 
 ### 4.3 Tier 3: Intentionally Excluded Features (Out of Scope by Design)
 - ❌ **Social Sharing & Public Feed:** BrainDrop AI is an intimate personal second brain, not a social media platform. Public publishing dilutes the core focus on private reflection.

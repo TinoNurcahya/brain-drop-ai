@@ -8,7 +8,8 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
-    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "test": "node --no-warnings --experimental-strip-types --test tests/unit/sanitizer.test.ts tests/unit/url-safety.test.ts tests/unit/trash-and-formatters.test.ts tests/unit/zip-and-ai.test.ts",
     "clean": "turbo run clean"
   },
   "devDependencies": {
