@@ -1,17 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
-import { Download, ArrowUpRight } from "lucide-react";
+import { Download, Upload, ArrowUpRight } from "lucide-react";
 import { useNotesStore } from "@/stores/notes-store";
 import { useFlashcardStore } from "@/stores/flashcards-store";
 import {
   useTelemetryStore,
   buildTelemetryAuditCsv,
 } from "@/stores/telemetry-store";
+import {
+  buildVaultBackupSnapshot,
+  buildVaultZipArchive,
+  parseVaultImportText,
+} from "@/lib/vault-backup";
 import { useLocale } from "@/components/layout/LocaleProvider";
 import { getWorkspaceCopy } from "@/lib/workspace-i18n";
 import { RollingNumberCounter } from "@/components/ui/RollingNumberCounter";
@@ -25,14 +30,29 @@ export default function DashboardPage() {
   const td = getWorkspaceCopy(locale).dashboard;
 
   const notes = useNotesStore((state) => state.notes);
+  const trashedNotes = useNotesStore((state) => state.trashedNotes);
   const isDemoMode = useNotesStore((state) => state.isDemoMode);
   const setActiveNoteId = useNotesStore((state) => state.setActiveNoteId);
   const setSelectedTag = useNotesStore((state) => state.setSelectedTag);
+  const createNote = useNotesStore((state) => state.createNote);
+  const importNotesSnapshot = useNotesStore(
+    (state) => state.importNotesSnapshot
+  );
   const cards = useFlashcardStore((state) => state.cards);
+  const trashedCards = useFlashcardStore((state) => state.trashedCards);
+  const importCardsSnapshot = useFlashcardStore(
+    (state) => state.importCardsSnapshot
+  );
   const telemetryRecords = useTelemetryStore((state) => state.records);
+  const importTelemetrySnapshot = useTelemetryStore(
+    (state) => state.importTelemetrySnapshot
+  );
 
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingCsv, setIsExportingCsv] = useState(false);
+  const [isExportingZip, setIsExportingZip] = useState(false);
+  const [isImportingBackup, setIsImportingBackup] = useState(false);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number>(29);
   const [auditFilter, setAuditFilter] = useState<AuditFilter>("all");
 
@@ -258,6 +278,129 @@ export default function DashboardPage() {
       toast.error("Failed to export telemetry CSV.");
     } finally {
       setIsExportingCsv(false);
+    }
+  };
+
+  // Lossless Full Vault JSON Snapshot Exporter
+  const handleExportBackupJson = () => {
+    try {
+      const dateStamp = new Date().toISOString().split("T")[0];
+      const snapshot = buildVaultBackupSnapshot({
+        notes,
+        trashedNotes,
+        cards,
+        trashedCards,
+        telemetry: telemetryRecords,
+      });
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+        type: "application/json;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `braindrop-vault-backup-${dateStamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      toast.success("Full vault backup downloaded (.json)", {
+        description: `${notes.length} notes and ${cards.length} flashcards packaged for cross-device restore.`,
+      });
+    } catch {
+      toast.error("Failed to export JSON backup.");
+    }
+  };
+
+  // Multi-File Obsidian-Compatible Markdown + JSON + CSV ZIP Archive Exporter
+  const handleExportArchiveZip = () => {
+    setIsExportingZip(true);
+    try {
+      const dateStamp = new Date().toISOString().split("T")[0];
+      const snapshot = buildVaultBackupSnapshot({
+        notes,
+        trashedNotes,
+        cards,
+        trashedCards,
+        telemetry: telemetryRecords,
+      });
+      const zipBytes = buildVaultZipArchive(snapshot);
+      const blob = new Blob([zipBytes.buffer as ArrayBuffer], {
+        type: "application/zip",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `braindrop-portable-archive-${dateStamp}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      toast.success("Portable Markdown archive downloaded (.zip)", {
+        description: `${notes.length} individual Markdown notes, Leitner deck, and JSON backup archived.`,
+      });
+    } catch {
+      toast.error("Failed to build ZIP archive.");
+    } finally {
+      setIsExportingZip(false);
+    }
+  };
+
+  // Validated Vault Restore / Markdown Importer
+  const handleImportFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (file.size > 25 * 1024 * 1024) {
+      toast.error("Backup file exceeds 25 MB safety limit.");
+      return;
+    }
+
+    setIsImportingBackup(true);
+    try {
+      const rawText = await file.text();
+      const parsed = parseVaultImportText(file.name, rawText);
+
+      if (parsed.kind === "full-backup") {
+        const mergedNotes = importNotesSnapshot(
+          { notes: parsed.notes, trashedNotes: parsed.trashedNotes },
+          "merge"
+        );
+        const mergedCards = importCardsSnapshot(
+          { cards: parsed.cards, trashedCards: parsed.trashedCards },
+          "merge"
+        );
+        if (parsed.telemetry.length > 0) {
+          importTelemetrySnapshot(parsed.telemetry, "merge");
+        }
+        toast.success("Vault backup restored into IndexedDB", {
+          description: `Merged ${mergedNotes} notes and ${mergedCards} Leitner flashcards.`,
+        });
+      } else {
+        const created = createNote({
+          title: parsed.title,
+          content: parsed.content,
+          plainText: parsed.content
+            .replace(/#+\s/g, "")
+            .replace(/[`*_[\]]/g, "")
+            .trim(),
+          tags: ["imported"],
+        });
+        setActiveNoteId(created.id);
+        toast.success(`Imported "${parsed.title}"`, {
+          description: "Markdown manuscript added to your local vault.",
+        });
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not parse backup file.";
+      toast.error(msg);
+    } finally {
+      setIsImportingBackup(false);
     }
   };
 
@@ -727,6 +870,63 @@ export default function DashboardPage() {
               );
             })
           )}
+        </div>
+      </section>
+
+      {/* Band 5: Data Sovereignty & Cross-Device Portable Backup / Restore */}
+      <section
+        aria-label="Data sovereignty and portable backup"
+        className="mt-10 pt-8 sm:pt-10 border-t border-[var(--border)] grid grid-cols-1 lg:grid-cols-12 gap-6 items-start lg:items-end"
+      >
+        <div className="lg:col-span-6 space-y-2">
+          <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
+            {td.backupHeading}
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            {td.backupSub}
+          </p>
+        </div>
+
+        <div className="lg:col-span-6 flex flex-wrap lg:justify-end items-center gap-2.5">
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,.md,.markdown,application/json,text/markdown"
+            onChange={handleImportFileChange}
+            className="hidden"
+            aria-label={td.importBackupBtn}
+          />
+
+          <button
+            type="button"
+            onClick={handleExportBackupJson}
+            className="h-10 px-4 border border-[var(--border)] hover:border-[var(--text-primary)] text-xs sm:text-sm font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{td.exportJsonBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportArchiveZip}
+            disabled={isExportingZip}
+            className="h-10 px-4 border border-[var(--border)] hover:border-[var(--text-primary)] text-xs sm:text-sm font-medium text-[var(--text-primary)] transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-45"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{isExportingZip ? td.exporting : td.exportZipBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            disabled={isImportingBackup}
+            className="h-10 px-4 bg-[var(--button-bg)] text-[var(--button-text)] hover:bg-[var(--button-hover)] text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-2 cursor-pointer disabled:opacity-45"
+          >
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>
+              {isImportingBackup ? td.importing : td.importBackupBtn}
+            </span>
+          </button>
         </div>
       </section>
     </div>

@@ -3,8 +3,25 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type { Note } from "@braindrop/core";
 import { DEMO_SANDBOX_NOTES } from "@/lib/demo-fixtures";
 import { isExpiredTrash } from "@/lib/trash-utils";
+import {
+  vaultIndexedDBStorage,
+  idbGetRaw,
+  idbSetRaw,
+  idbRemoveRaw,
+} from "@/lib/indexeddb-storage";
+import {
+  getOrCreateVaultSyncToken,
+  requestClipsFromExtensionBridge,
+  type ExtensionBridgedClip,
+} from "@/lib/extension-bridge";
 
 const PERSONAL_NOTES_BACKUP_KEY = "braindrop_personal_notes_backup";
+
+let memoryNotesBackup: {
+  notes: NoteStoreItem[];
+  trashedNotes: TrashedNoteItem[];
+  activeNoteId: string | null;
+} | null = null;
 
 export interface NoteStoreItem extends Omit<Note, "createdAt" | "updatedAt"> {
   createdAt: string;
@@ -268,6 +285,10 @@ interface NotesState {
     aiLatencyMs?: number;
   }) => NoteStoreItem;
   importClipsFromApi: () => Promise<number>;
+  importNotesSnapshot: (
+    payload: { notes: NoteStoreItem[]; trashedNotes?: TrashedNoteItem[] },
+    mode?: "merge" | "replace"
+  ) => number;
   updateNote: (id: string, updates: Partial<NoteStoreItem>) => void;
   deleteNote: (id: string) => void;
   restoreNote: (id: string) => void;
@@ -370,37 +391,72 @@ export const useNotesStore = create<NotesState>()(
 
       importClipsFromApi: async () => {
         try {
-          const res = await fetch("/api/clips");
-          if (!res.ok) return 0;
-          const data = await res.json();
-          const clips = data.clips || [];
+          // 1. Direct client-side Chrome Extension bridge (zero serverless cold-start loss)
+          const bridgedClips = await requestClipsFromExtensionBridge();
+
+          // 2. Per-vault token isolated API buffer (fallback & seed clips)
+          const vaultToken = getOrCreateVaultSyncToken();
+          let apiClips: ExtensionBridgedClip[] = [];
+          try {
+            const res = await fetch("/api/clips", {
+              headers: vaultToken ? { "X-Vault-Token": vaultToken } : undefined,
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (Array.isArray(data.clips)) {
+                apiClips = data.clips;
+              }
+            }
+          } catch {
+            // Offline mode: bridged extension clips still work without network
+          }
+
+          const combinedMap = new Map<string, ExtensionBridgedClip>();
+          for (const clip of [...bridgedClips, ...apiClips]) {
+            if (!clip || typeof clip.text !== "string" || !clip.text.trim()) {
+              continue;
+            }
+            const clipId = clip.id || `clip-${clip.timestamp || Date.now()}`;
+            if (!combinedMap.has(clipId)) {
+              combinedMap.set(clipId, { ...clip, id: clipId });
+            }
+          }
 
           let importedCount = 0;
           set((state) => {
             const existingIds = new Set(state.notes.map((n) => n.id));
             const newNotes: NoteStoreItem[] = [];
 
-            for (const c of clips) {
+            for (const c of combinedMap.values()) {
               const noteId = c.id || `clip-${Date.now()}`;
               if (!existingIds.has(noteId)) {
+                const isoTime =
+                  c.createdAt ||
+                  (typeof c.timestamp === "number"
+                    ? new Date(c.timestamp).toISOString()
+                    : new Date().toISOString());
                 newNotes.push({
                   id: noteId,
                   title: c.sourceTitle || "Web Clip",
                   content: c.text,
                   plainText: c.text,
-                  tags: c.tags || ["web-clip"],
+                  tags:
+                    Array.isArray(c.tags) && c.tags.length > 0
+                      ? c.tags
+                      : ["web-clip"],
                   isClip: true,
                   sourceUrl: c.sourceUrl,
                   sourceTitle: c.sourceTitle,
                   linkedNoteIds: [],
-                  summary: c.summary || "",
+                  summary: c.summary || c.text.slice(0, 150),
                   aiProcessed: true,
                   aiMode: "on-device",
-                  aiLatencyMs: 40,
-                  createdAt: c.createdAt || new Date().toISOString(),
-                  updatedAt: c.createdAt || new Date().toISOString(),
+                  aiLatencyMs: 36,
+                  createdAt: isoTime,
+                  updatedAt: isoTime,
                   userId: "local-user",
                 });
+                existingIds.add(noteId);
                 importedCount++;
               }
             }
@@ -417,6 +473,63 @@ export const useNotesStore = create<NotesState>()(
         } catch {
           return 0;
         }
+      },
+
+      importNotesSnapshot: (payload, mode = "merge") => {
+        const incomingNotes = Array.isArray(payload.notes) ? payload.notes : [];
+        const incomingTrash = Array.isArray(payload.trashedNotes)
+          ? payload.trashedNotes.filter((t) => !isExpiredTrash(t.deletedAt))
+          : [];
+
+        if (incomingNotes.length === 0 && incomingTrash.length === 0) {
+          return 0;
+        }
+
+        if (mode === "replace") {
+          set({
+            notes: incomingNotes,
+            trashedNotes: incomingTrash,
+            activeNoteId: incomingNotes[0]?.id ?? null,
+            isDemoMode: false,
+            syncStatus: "synced",
+          });
+          return incomingNotes.length;
+        }
+
+        let mergedCount = 0;
+        set((state) => {
+          const byId = new Map<string, NoteStoreItem>();
+          for (const item of incomingNotes) {
+            byId.set(item.id, item);
+            mergedCount += 1;
+          }
+          for (const existing of state.notes) {
+            if (!byId.has(existing.id)) {
+              byId.set(existing.id, existing);
+            }
+          }
+
+          const trashById = new Map<string, TrashedNoteItem>();
+          for (const t of incomingTrash) {
+            if (!byId.has(t.id)) trashById.set(t.id, t);
+          }
+          for (const t of state.trashedNotes) {
+            if (!byId.has(t.id) && !trashById.has(t.id)) {
+              trashById.set(t.id, t);
+            }
+          }
+
+          const nextNotes = Array.from(byId.values());
+          return {
+            notes: nextNotes,
+            trashedNotes: Array.from(trashById.values()),
+            activeNoteId: incomingNotes[0]?.id ?? state.activeNoteId ?? nextNotes[0]?.id ?? null,
+            isDemoMode: false,
+            syncStatus: "synced",
+          };
+        });
+
+        return mergedCount;
       },
 
       updateNote: (id, updates) => {
@@ -613,17 +726,18 @@ export const useNotesStore = create<NotesState>()(
       enterDemoSandbox: () => {
         const current = get();
         if (typeof window !== "undefined" && !current.isDemoMode) {
+          const backupSnapshot = {
+            notes: current.notes,
+            trashedNotes: current.trashedNotes,
+            activeNoteId: current.activeNoteId,
+          };
+          memoryNotesBackup = backupSnapshot;
+          const serialized = JSON.stringify(backupSnapshot);
+          void idbSetRaw(PERSONAL_NOTES_BACKUP_KEY, serialized);
           try {
-            sessionStorage.setItem(
-              PERSONAL_NOTES_BACKUP_KEY,
-              JSON.stringify({
-                notes: current.notes,
-                trashedNotes: current.trashedNotes,
-                activeNoteId: current.activeNoteId,
-              })
-            );
+            sessionStorage.setItem(PERSONAL_NOTES_BACKUP_KEY, serialized);
           } catch {
-            // Ignore sessionStorage quota errors
+            // Large vaults >5MB stay safely backed up in IndexedDB & memory
           }
         }
 
@@ -655,7 +769,17 @@ export const useNotesStore = create<NotesState>()(
         let restoredTrash: TrashedNoteItem[] = [];
         let restoredActiveId: string | null = null;
 
-        if (typeof window !== "undefined") {
+        if (memoryNotesBackup && memoryNotesBackup.notes.length > 0) {
+          restoredNotes = memoryNotesBackup.notes;
+          restoredTrash = memoryNotesBackup.trashedNotes.filter(
+            (t) => !isExpiredTrash(t.deletedAt)
+          );
+          restoredActiveId =
+            memoryNotesBackup.activeNoteId ??
+            memoryNotesBackup.notes[0]?.id ??
+            null;
+          memoryNotesBackup = null;
+        } else if (typeof window !== "undefined") {
           try {
             const raw = sessionStorage.getItem(PERSONAL_NOTES_BACKUP_KEY);
             if (raw) {
@@ -674,10 +798,45 @@ export const useNotesStore = create<NotesState>()(
                   (t) => !isExpiredTrash(t.deletedAt)
                 );
               }
-              sessionStorage.removeItem(PERSONAL_NOTES_BACKUP_KEY);
             }
           } catch {
-            // Fall back to default seeds cleanly
+            // Will check IndexedDB async backup next
+          }
+        }
+
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.removeItem(PERSONAL_NOTES_BACKUP_KEY);
+          } catch {}
+
+          if (!restoredNotes) {
+            void idbGetRaw(PERSONAL_NOTES_BACKUP_KEY).then((rawIdb) => {
+              if (!rawIdb) return;
+              try {
+                const parsed = JSON.parse(rawIdb) as {
+                  notes?: NoteStoreItem[];
+                  trashedNotes?: TrashedNoteItem[];
+                  activeNoteId?: string | null;
+                };
+                if (Array.isArray(parsed.notes) && parsed.notes.length > 0) {
+                  set({
+                    notes: parsed.notes,
+                    trashedNotes: Array.isArray(parsed.trashedNotes)
+                      ? parsed.trashedNotes.filter(
+                          (t) => !isExpiredTrash(t.deletedAt)
+                        )
+                      : [],
+                    activeNoteId:
+                      parsed.activeNoteId ?? parsed.notes[0]?.id ?? "note-1",
+                    isDemoMode: false,
+                    syncStatus: "synced",
+                  });
+                }
+              } catch {}
+              void idbRemoveRaw(PERSONAL_NOTES_BACKUP_KEY);
+            });
+          } else {
+            void idbRemoveRaw(PERSONAL_NOTES_BACKUP_KEY);
           }
         }
 
@@ -694,7 +853,7 @@ export const useNotesStore = create<NotesState>()(
     }),
     {
       name: "braindrop_notes_storage",
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => vaultIndexedDBStorage),
       partialize: (state) => ({
         notes: state.notes,
         trashedNotes: state.trashedNotes,

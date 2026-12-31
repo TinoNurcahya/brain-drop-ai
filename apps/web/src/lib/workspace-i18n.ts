@@ -331,6 +331,13 @@ export const WORKSPACE_COPY = {
       cloudTab: (n: number) => `Cloud (${n})`,
       exportCsv: (n: number) => `Export CSV (${n})`,
       emptyTier: "No vault records in this tier yet.",
+      backupHeading: "Data Sovereignty & Portable Archive",
+      backupSub:
+        "All notes, Leitner study cards, and telemetry live inside your browser IndexedDB with zero cloud lock-in. Export a lossless snapshot or restore a backup file across devices anytime.",
+      exportJsonBtn: "Export Backup (.json)",
+      exportZipBtn: "Export Archive (.zip)",
+      importBackupBtn: "Import Backup (.json / .md)",
+      importing: "Restoring...",
     },
   },
   id: {
@@ -661,6 +668,13 @@ export const WORKSPACE_COPY = {
       cloudTab: (n: number) => `Cloud (${n})`,
       exportCsv: (n: number) => `Ekspor CSV (${n})`,
       emptyTier: "Belum ada catatan vault pada tingkat ini.",
+      backupHeading: "Kedaulatan Data & Arsip Portabel",
+      backupSub:
+        "Seluruh catatan, kartu belajar Leitner, dan telemetri tersimpan di IndexedDB perambanmu tanpa penguncian cloud. Ekspor cadangan utuh atau pulihkan file backup lintas perangkat kapan saja.",
+      exportJsonBtn: "Ekspor Backup (.json)",
+      exportZipBtn: "Ekspor Arsip (.zip)",
+      importBackupBtn: "Impor Backup (.json / .md)",
+      importing: "Memulihkan...",
     },
   },
 } as const;

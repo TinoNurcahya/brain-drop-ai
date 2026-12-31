@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { NoteStoreItem } from "./notes-store";
+import { vaultIndexedDBStorage } from "@/lib/indexeddb-storage";
 
 export type TelemetryOperationType =
   | "tag"
@@ -31,6 +32,10 @@ interface TelemetryState {
   records: TelemetryAuditEntry[];
   logOperation: (
     entry: Omit<TelemetryAuditEntry, "id" | "timestamp">
+  ) => void;
+  importTelemetrySnapshot: (
+    records: TelemetryAuditEntry[],
+    mode?: "merge" | "replace"
   ) => void;
   clearRecords: () => void;
 }
@@ -115,11 +120,30 @@ export const useTelemetryStore = create<TelemetryState>()(
         }));
       },
 
+      importTelemetrySnapshot: (incoming, mode = "merge") => {
+        if (!Array.isArray(incoming) || incoming.length === 0) return;
+        if (mode === "replace") {
+          set({ records: incoming.slice(0, 250) });
+          return;
+        }
+        set((state) => {
+          const byId = new Map<string, TelemetryAuditEntry>();
+          for (const r of [...incoming, ...state.records]) {
+            if (r && typeof r.id === "string" && !byId.has(r.id)) {
+              byId.set(r.id, r);
+            }
+          }
+          return {
+            records: Array.from(byId.values()).slice(0, 250),
+          };
+        });
+      },
+
       clearRecords: () => set({ records: [] }),
     }),
     {
       name: "braindrop_telemetry_storage",
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => vaultIndexedDBStorage),
     }
   )
 );
