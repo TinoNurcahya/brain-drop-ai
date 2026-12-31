@@ -1,5 +1,5 @@
-// BrainDrop AI — Sovereign Offline App Shell Service Worker (v1)
-const CACHE_VERSION = "braindrop-shell-v1";
+// BrainDrop AI — Sovereign Offline App Shell Service Worker (v2)
+const CACHE_VERSION = "braindrop-shell-v2";
 const APP_SHELL_URLS = [
   "/",
   "/notes",
@@ -9,6 +9,9 @@ const APP_SHELL_URLS = [
   "/dashboard",
   "/demo",
   "/icon.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/apple-touch-icon.png",
   "/manifest.webmanifest",
 ];
 
@@ -50,7 +53,9 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/images/") ||
+    url.pathname.startsWith("/icons/") ||
     url.pathname === "/icon.svg" ||
+    url.pathname === "/apple-touch-icon.png" ||
     url.pathname === "/braindrop-extension.zip"
   ) {
     event.respondWith(

@@ -889,6 +889,8 @@ export default function DashboardPage() {
 
         <div className="lg:col-span-6 flex flex-wrap lg:justify-end items-center gap-2.5">
           <input
+            id="wf-dashboard-import-file"
+            name="vaultBackupFile"
             ref={importInputRef}
             type="file"
             accept=".json,.md,.markdown,application/json,text/markdown"

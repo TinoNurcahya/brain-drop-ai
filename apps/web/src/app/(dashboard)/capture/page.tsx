@@ -536,7 +536,10 @@ ${scrapedData.excerpt}
               >
                 <div className="border-b border-[var(--border)] pb-3">
                   <input
+                    id="wf-capture-quick-title"
+                    name="quickTitle"
                     type="text"
+                    aria-label={tc.quickTitlePlaceholder}
                     placeholder={tc.quickTitlePlaceholder}
                     value={quickTitle}
                     onChange={(e) => setQuickTitle(e.target.value)}
@@ -546,7 +549,10 @@ ${scrapedData.excerpt}
 
                 <div>
                   <textarea
+                    id="wf-capture-quick-content"
+                    name="quickContent"
                     rows={8}
+                    aria-label={tc.quickBodyPlaceholder}
                     placeholder={tc.quickBodyPlaceholder}
                     value={quickContent}
                     onChange={(e) => setQuickContent(e.target.value)}
@@ -556,7 +562,10 @@ ${scrapedData.excerpt}
 
                 <div className="border-t border-[var(--border)] pt-4 space-y-5">
                   <input
+                    id="wf-capture-quick-tags"
+                    name="quickTags"
                     type="text"
+                    aria-label={tc.quickTagsPlaceholder}
                     placeholder={tc.quickTagsPlaceholder}
                     value={quickTags}
                     onChange={(e) => setQuickTags(e.target.value)}
@@ -608,7 +617,10 @@ ${scrapedData.excerpt}
                   className="flex flex-col sm:flex-row gap-2.5"
                 >
                   <input
+                    id="wf-capture-scrape-url"
+                    name="scrapeUrl"
                     type="url"
+                    aria-label={tc.urlPlaceholder}
                     placeholder="https://developer.chrome.com/docs/ai/built-in"
                     value={urlInput}
                     onChange={(e) => setUrlInput(e.target.value)}
@@ -767,7 +779,10 @@ ${scrapedData.excerpt}
                     )}
                   </div>
                   <textarea
+                    id="wf-capture-voice-transcript"
+                    name="voiceTranscript"
                     rows={6}
+                    aria-label={tc.voicePlaceholder}
                     value={voiceTranscript}
                     onChange={(e) => setVoiceTranscript(e.target.value)}
                     placeholder={tc.voicePlaceholder}

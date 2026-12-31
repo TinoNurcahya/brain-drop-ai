@@ -452,8 +452,11 @@ ${noteToAnalyze.content.slice(0, 1500)}`,
                 aria-hidden="true"
               />
               <input
+                id="wf-notes-search-input"
+                name="notesSearch"
                 ref={searchInputRef}
                 type="text"
+                aria-label={tn.searchPlaceholder}
                 placeholder={tn.searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -901,7 +904,10 @@ ${noteToAnalyze.content.slice(0, 1500)}`,
               </button>
 
               <input
+                id="wf-active-note-title"
+                name="noteTitle"
                 type="text"
+                aria-label={tn.titlePlaceholder}
                 value={activeNote.title}
                 onChange={handleTitleChange}
                 placeholder={tn.titlePlaceholder}

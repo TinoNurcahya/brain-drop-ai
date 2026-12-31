@@ -567,6 +567,8 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
 
           <div className="flex gap-1.5">
             <select
+              id="wf-inspector-target-language"
+              name="targetLanguage"
               aria-label="Target translation language"
               value={targetLanguage}
               onChange={(e) =>
@@ -687,7 +689,10 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
 
           <form onSubmit={handleAddTag} className="flex gap-1.5">
             <input
+              id="wf-inspector-add-tag"
+              name="newTag"
               type="text"
+              aria-label={ti.addTagPlaceholder}
               placeholder={ti.addTagPlaceholder}
               value={newTagInput}
               onChange={(e) => setNewTagInput(e.target.value)}

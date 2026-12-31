@@ -89,7 +89,10 @@ export default function GraphPage() {
               aria-hidden="true"
             />
             <input
+              id="wf-graph-node-filter"
+              name="graphNodeFilter"
               type="text"
+              aria-label={tg.filterPlaceholder}
               placeholder={tg.filterPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -110,6 +113,8 @@ export default function GraphPage() {
           {/* Topic Filter Select */}
           {allTags.length > 0 && (
             <select
+              id="wf-graph-topic-filter"
+              name="graphTopicFilter"
               aria-label="Filter graph by topic"
               value={selectedTag || ""}
               onChange={(e) => setSelectedTag(e.target.value || null)}

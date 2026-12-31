@@ -1043,6 +1043,7 @@ export default function FlashcardsPage() {
                   </label>
                   <select
                     id="wf-flashcard-note-select"
+                    name="sourceNoteId"
                     value={selectedNoteForAi}
                     onChange={(e) => setSelectedNoteForAi(e.target.value)}
                     className="w-full h-10 px-3 bg-[var(--bg-secondary)] border border-[var(--border)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-highlight)]"
@@ -1110,6 +1111,8 @@ export default function FlashcardsPage() {
 
                         <div className="flex items-center gap-2">
                           <select
+                            id={`wf-draft-difficulty-${draft.draftId}`}
+                            name={`draftDifficulty-${idx}`}
                             aria-label={`Draft ${idx + 1} difficulty`}
                             value={draft.difficulty}
                             onChange={(e) =>
@@ -1141,6 +1144,8 @@ export default function FlashcardsPage() {
 
                       <div className="space-y-2">
                         <textarea
+                          id={`wf-draft-question-${draft.draftId}`}
+                          name={`draftQuestion-${idx}`}
                           rows={2}
                           value={draft.question}
                           onChange={(e) =>
@@ -1154,6 +1159,8 @@ export default function FlashcardsPage() {
                         />
 
                         <textarea
+                          id={`wf-draft-answer-${draft.draftId}`}
+                          name={`draftAnswer-${idx}`}
                           rows={2}
                           value={draft.answer}
                           onChange={(e) =>
@@ -1246,7 +1253,10 @@ export default function FlashcardsPage() {
 
             <div className="space-y-3.5">
               <input
+                id="wf-manual-card-topic"
+                name="cardTopic"
                 type="text"
+                aria-label="Flashcard topic"
                 placeholder="Topic (e.g. Hybrid AI, Architecture)"
                 value={manualTopic}
                 onChange={(e) => setManualTopic(e.target.value)}
@@ -1254,7 +1264,10 @@ export default function FlashcardsPage() {
               />
 
               <textarea
+                id="wf-manual-card-question"
+                name="cardQuestion"
                 rows={3}
+                aria-label="Flashcard question"
                 placeholder="Front: Question or recall prompt..."
                 value={manualQuestion}
                 onChange={(e) => setManualQuestion(e.target.value)}
@@ -1263,7 +1276,10 @@ export default function FlashcardsPage() {
               />
 
               <textarea
+                id="wf-manual-card-answer"
+                name="cardAnswer"
                 rows={3}
+                aria-label="Flashcard answer"
                 placeholder="Back: Answer or key insight..."
                 value={manualAnswer}
                 onChange={(e) => setManualAnswer(e.target.value)}
@@ -1280,6 +1296,7 @@ export default function FlashcardsPage() {
                 </label>
                 <select
                   id="wf-card-difficulty"
+                  name="cardDifficulty"
                   value={manualDifficulty}
                   onChange={(e) =>
                     setManualDifficulty(

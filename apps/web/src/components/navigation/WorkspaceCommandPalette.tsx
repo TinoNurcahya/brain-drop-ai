@@ -378,8 +378,11 @@ export function WorkspaceCommandPalette() {
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border)]">
           <Search size={16} className="text-[var(--text-muted)] shrink-0" aria-hidden="true" />
           <input
+            id="wf-command-palette-search"
+            name="commandPaletteQuery"
             ref={inputRef}
             type="text"
+            aria-label={tp.placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tp.placeholder}
