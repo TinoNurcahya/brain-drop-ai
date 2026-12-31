@@ -121,7 +121,7 @@ Do not output markdown codeblocks, only pure JSON.`;
     // 1. Official Firebase AI Logic Runtime Execution
     try {
       const fbResult = await executeFirebaseAI(promptText, {
-        model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+        model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
         responseMimeType: "application/json",
       });
 

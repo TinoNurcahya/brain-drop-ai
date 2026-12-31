@@ -194,7 +194,7 @@ ${safeContent.slice(0, 7000)}`;
 
     try {
       const fbResult = await executeFirebaseAI(promptText, {
-        model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+        model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
       });
 
       if (fbResult.text && fbResult.text.trim().length > 0) {

@@ -99,7 +99,7 @@ Phase 4 — Submission & Release Hardening (Days 13–15)
 > **Goal:** Integrate Gemini Flash for deep multi-document synthesis and study card generation.
 
 - [x] Configure live Firebase project with App Check (reCAPTCHA Enterprise & Debug Tokens).
-- [x] Integrate official `@firebase/ai` SDK targeting `gemini-2.5-flash` / `gemini-3.8-flash`.
+- [x] Integrate official `@firebase/ai` SDK targeting `gemini-3.8-flash`.
 - [x] Enforce client-side PII sanitization: redacting email, phone, NIK, credit cards, and API secrets prior to cloud egress.
 - [x] Implement Multi-Note Research Synthesis: compiles 2+ notes into an executive brief with citations.
 - [x] Implement Flashcard Extraction: generates structured Q&A pairs with difficulty grading.

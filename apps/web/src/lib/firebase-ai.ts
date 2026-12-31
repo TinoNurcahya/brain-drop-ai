@@ -111,7 +111,7 @@ export async function executeFirebaseAI(
 ): Promise<FirebaseAIResult> {
   const startTime = performance.now();
   const modelName =
-    options.model || process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    options.model || process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
   const geminiKey = hasValidGeminiApiKey();
   const firebaseReady = hasValidFirebaseApiKey();

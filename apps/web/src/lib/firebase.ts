@@ -110,7 +110,7 @@ export function getFirebaseAIService(app: FirebaseApp = getFirebaseApp()) {
  * Returns a GenerativeModel instance from Firebase AI Logic
  */
 export function getCloudGenerativeModel(
-  modelName = "gemini-2.5-flash",
+  modelName = "gemini-3.8-flash",
   app: FirebaseApp = getFirebaseApp()
 ): GenerativeModel {
   const ai = getFirebaseAIService(app);

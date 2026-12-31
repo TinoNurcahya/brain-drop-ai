@@ -19,7 +19,7 @@ export const DEMO_SANDBOX_NOTES: NoteStoreItem[] = [
     title: "Firebase AI Logic & Hybrid Inference Architecture",
     content: `# Firebase AI Logic & Hybrid Inference
 
-Firebase AI Logic provides a unified orchestration layer to dynamically switch between on-device inference (via Chrome Built-in AI Gemini Nano) and high-throughput cloud models (Gemini 2.5 / 3.8 Flash).
+Firebase AI Logic provides a unified orchestration layer to dynamically switch between on-device inference (via Chrome Built-in AI Gemini Nano) and high-throughput cloud models (Gemini 3.8 Flash).
 
 ### Key Architectural Pillars
 - **Zero-latency local processing** for privacy-sensitive tasks: note summarization, PII redaction, instant tagging.
@@ -28,7 +28,7 @@ Firebase AI Logic provides a unified orchestration layer to dynamically switch b
 
 \`\`\`typescript
 const result = await executeFirebaseAI(prompt, {
-  model: "gemini-2.5-flash",
+  model: "gemini-3.8-flash",
 });
 \`\`\``,
     plainText:

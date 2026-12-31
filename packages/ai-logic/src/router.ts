@@ -59,7 +59,7 @@ async function runCloud(prompt: string): Promise<{ output: string; latencyMs: nu
           });
 
     const ai = getAI(app);
-    const model = getGenerativeModel(ai, { model: "gemini-2.5-flash" });
+    const model = getGenerativeModel(ai, { model: "gemini-3.8-flash" });
     const result = await model.generateContent(prompt);
     const response = await result.response;
     const output = response.text();

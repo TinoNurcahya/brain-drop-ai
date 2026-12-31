@@ -109,7 +109,7 @@ Do not include markdown wrappers, only pure JSON.`;
     // 1. Official Firebase AI Logic Cloud Generation
     try {
       const fbResult = await executeFirebaseAI(promptText, {
-        model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+        model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
         responseMimeType: "application/json",
       });
 
