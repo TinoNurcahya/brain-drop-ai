@@ -3,6 +3,8 @@ import { executeFirebaseAI } from "@/lib/firebase-ai";
 import { enforceRateLimit, MAX_AI_CONTENT_CHARS } from "@/lib/api-guard";
 import { sanitize } from "@braindrop/core";
 
+export const maxDuration = 60;
+
 interface FlashcardResponseItem {
   question: string;
   answer: string;

@@ -10,6 +10,7 @@ export interface FirebaseAIGenerateOptions {
   model?: string;
   responseMimeType?: string;
   temperature?: number;
+  timeoutMs?: number;
 }
 
 export interface FirebaseAIResult {
@@ -71,7 +72,7 @@ async function executeDirectGeminiApi(
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig,
     }),
-    signal: AbortSignal.timeout(18_000),
+    signal: AbortSignal.timeout(options.timeoutMs ?? 45_000),
   });
 
   if (!response.ok) {

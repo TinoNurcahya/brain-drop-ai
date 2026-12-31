@@ -11,6 +11,7 @@ import {
   readingTime,
   formatBytes,
   stripHtml,
+  decodeHtmlEntities,
   truncate,
 } from "../../packages/core/src/utils/formatters.ts";
 
@@ -47,6 +48,12 @@ describe("30-Day Trash Retention & Formatting Utilities", () => {
     assert.equal(formatBytes(0), "0 B");
     assert.equal(formatBytes(2048), "2 KB");
     assert.equal(stripHtml("<p>Hello <strong>Vault</strong></p>"), "Hello Vault");
+    assert.equal(
+      decodeHtmlEntities(
+        "Built-in AI &nbsp;|&nbsp; web&#39;s &amp; &quot;Gemini&quot; &#x2014; 100%"
+      ),
+      'Built-in AI | web\'s & "Gemini" — 100%'
+    );
     assert.equal(truncate("Short title", 20), "Short title");
     assert.equal(truncate("A much longer archival manuscript title", 16).endsWith("…"), true);
   });

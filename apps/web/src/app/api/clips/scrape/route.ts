@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { validateExternalFetchUrl } from "@braindrop/core";
+import { validateExternalFetchUrl, decodeHtmlEntities } from "@braindrop/core";
 import { enforceRateLimit } from "@/lib/api-guard";
 
 const MAX_HTML_STREAM_BYTES = 512 * 1024; // 512 KB cap
@@ -130,37 +130,53 @@ export async function POST(req: NextRequest) {
 
       const html = await readBoundedText(response, MAX_HTML_STREAM_BYTES);
 
-      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-      const ogTitleMatch = html.match(
-        /<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i
-      );
-      const title =
+      const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const ogTitleMatch =
+        html.match(
+          /<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i
+        ) ||
+        html.match(
+          /<meta[^>]*content=["']([^"']+)["'][^>]*property=["']og:title["']/i
+        );
+      const rawTitle =
         ogTitleMatch?.[1] || titleMatch?.[1] || finalUrl.hostname;
+      const title = decodeHtmlEntities(rawTitle) || finalUrl.hostname;
 
-      const descMatch = html.match(
-        /<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i
-      );
-      const ogDescMatch = html.match(
-        /<meta[^>]*property=["']og:description["'][^>]*content=["']([^"']+)["']/i
-      );
-      const description =
+      const descMatch =
+        html.match(
+          /<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i
+        ) ||
+        html.match(
+          /<meta[^>]*content=["']([^"']+)["'][^>]*name=["']description["']/i
+        );
+      const ogDescMatch =
+        html.match(
+          /<meta[^>]*property=["']og:description["'][^>]*content=["']([^"']+)["']/i
+        ) ||
+        html.match(
+          /<meta[^>]*content=["']([^"']+)["'][^>]*property=["']og:description["']/i
+        );
+      const rawDescription =
         ogDescMatch?.[1] ||
         descMatch?.[1] ||
         `Web capture from ${finalUrl.hostname}`;
+      const description =
+        decodeHtmlEntities(rawDescription) ||
+        `Web capture from ${finalUrl.hostname}`;
 
-      const bodyText = html
-        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-        .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+      const bodyText = decodeHtmlEntities(
+        html
+          .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
+          .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "")
+          .replace(/<[^>]+>/g, " ")
+      );
 
       const excerpt = bodyText.slice(0, 1400);
 
       return NextResponse.json({
         url: finalUrl.toString(),
-        title: title.trim(),
-        description: description.trim(),
+        title,
+        description,
         excerpt,
         hostname: finalUrl.hostname,
       });

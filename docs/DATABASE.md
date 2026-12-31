@@ -1,10 +1,9 @@
 # BrainDrop AI — Database & Storage Reference Manual
 
-> **Document Version:** 1.0  
-> **Status:** Approved Engineering Specification  
-> **Target Database:** Google Cloud Firestore (Native Mode) with Offline Persistence  
-> **Security Protocol:** Firebase App Check & Firestore Security Rules (User-Isolated Multi-Tenancy)  
-> **Canonical References:** [PRD.md](./PRD.md) · [ARCHITECTURE.md](./ARCHITECTURE.md) · [AI_SPEC.md](./AI_SPEC.md) · [DESIGN.md](./DESIGN.md)
+> **Document Version:** 1.1  
+> **Production Active Storage (Path A — Sovereign Local-First):** Browser **IndexedDB** (`braindrop_sovereign_vault`) + Portable `.json` / `.zip` / `.md` / `.csv` Backup & Restore (zero sign-up wall, zero cloud database lock-in)  
+> **Optional Cloud Multi-Device Sync Target (Path B Blueprint):** Google Cloud Firestore (Native Mode) with Firebase App Check & Per-User Security Rules  
+> **Canonical References:** [PRD.md](./PRD.md) · [ARCHITECTURE.md](./ARCHITECTURE.md) · [AI_SPEC.md](./AI_SPEC.md) · [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md)
 
 ---
 

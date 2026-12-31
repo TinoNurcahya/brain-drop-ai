@@ -3,6 +3,8 @@ import { sanitize } from "@braindrop/core";
 import { executeFirebaseAI } from "@/lib/firebase-ai";
 import { enforceRateLimit, MAX_AI_CONTENT_CHARS } from "@/lib/api-guard";
 
+export const maxDuration = 60;
+
 export type TransformAction = "expand" | "translate";
 export type TargetLanguage =
   | "Indonesian"

@@ -7,6 +7,8 @@ import {
 } from "@/lib/api-guard";
 import { sanitize } from "@braindrop/core";
 
+export const maxDuration = 60;
+
 interface NotePayloadItem {
   id: string;
   title: string;

@@ -32,8 +32,8 @@ BrainDrop AI is specified across a mutually synchronized suite of engineering, d
 * **[RESEARCH_EVIDENCE.md](./docs/RESEARCH_EVIDENCE.md)** — Peer-Reviewed HCI & Cognitive Science Citations (DOIs), Cisco & OWASP LLM Security Benchmarks, and Empirical Telemetry Proof
 * **[PRD.md](./docs/PRD.md)** — Product Requirements Document (Personas, Core Loops, Functional & Non-Functional Requirements)
 * **[ARCHITECTURE.md](./docs/ARCHITECTURE.md)** — Monorepo Topology, Hybrid Inference Flows, and Component Layers
-* **[AI_SPEC.md](./docs/AI_SPEC.md)** — Prompt Templates, On-Device Prompt API Runtime, Firebase AI Logic, and 6-Class PII Sanitization
-* **[DATABASE.md](./docs/DATABASE.md)** — Storage Schema, App Check Security Rules, and Evaluation Fixtures
+* **[AI_SPEC.md](./docs/AI_SPEC.md)** — Prompt Templates, Chrome 138+ On-Device Runtime, Dual Cloud AI Engine, and 8-Class PII Sanitization
+* **[DATABASE.md](./docs/DATABASE.md)** — Sovereign IndexedDB Vault Persistence, Portable Backup Schema, and Optional Cloud Sync Architecture
 * **[DESIGN_RULES.md](./docs/DESIGN_RULES.md)** — Archival Editorial UI/UX Rules (`60–30–10` Parchment / Obsidian / Acid-Lime, Typography Scale, Compliance Audit)
 * **[SUBMISSION.md](./docs/SUBMISSION.md)** — Google `#BuildHybridAI` 2026 Evaluation Kit & 3-Minute Judges' Walkthrough
 * **[GAP.md](./docs/GAP.md)** — Competitive Benchmark Matrix (Notion AI, Obsidian, Readwise Reader, Mem.ai)
@@ -54,10 +54,10 @@ Send staging metrics to arya.dev@company.io with key api_key=demo_98a7bc65de43fg
 from internal host 192.168.10.42 before Friday's architecture review.
 ```
 
-Before any cloud fallback (`Expand`, `Translate`, `Multi-Note Synthesis`, or `Flashcards`) leaves the browser, `@braindrop/core`'s deterministic sanitizer masks all 6 sensitive entity classes client-side:
+Before any cloud fallback (`Expand`, `Translate`, `Multi-Note Synthesis`, or `Flashcards`) leaves the browser, `@braindrop/core`'s deterministic sanitizer masks all 8 sensitive entity & credential classes client-side:
 
 ```text
-Send staging metrics to [REDACTED_EMAIL] using key [REDACTED_API_KEY]
+Send staging metrics to [REDACTED_EMAIL] with key [REDACTED_SECRET]
 from internal host [REDACTED_IP] before Friday's architecture review.
 ```
 
@@ -66,17 +66,17 @@ Routine tasks—auto-tagging, executive summaries, ELI5 simplification, conceptu
 ### Core Loop
 
 ```text
-CAPTURE (Chrome MV3 Extension / Clipper Desk)
+CAPTURE (Chrome MV3 Extension Bridge / SSRF-Hardened Clipper Desk)
  ↓
-ON-DEVICE TRIAGE (Gemini Nano · < 45 ms · 0 B Egress)
+ON-DEVICE TRIAGE (Chrome 138+ Gemini Nano · < 45 ms · 0 B Egress)
  ↓
-CLIENT-SIDE PII SANITIZATION (6 Deterministic Classes)
+CLIENT-SIDE PII SANITIZATION (8 Deterministic Secret & PII Classes)
  ↓
 CONNECT (Locked Concentric Constellation Graph)
  ↓
 RECALL (3-Box Leitner Deck · 2-Step AI Draft Review)
  ↓
-AUDIT (Sovereignty Ledger · Markdown & RFC-4180 CSV Export)
+AUDIT & ARCHIVE (IndexedDB Vault · .md, .csv, .json & .zip Portable Backup)
 ```
 
 ---
@@ -159,7 +159,7 @@ Every architectural choice in BrainDrop AI directly addresses a documented empir
 | :--- | :--- | :--- |
 | **Browser Tab Overload & Context Loss** | **59%** of users hold tabs they know should be closed, **30%** report tab hoarding, **28%** struggle to relocate tabs, and **25%** suffered browser/system crashes from open tabs (*Chang et al., ACM CHI 2021*, [DOI](https://doi.org/10.1145/3411764.3445585)). | **Chrome MV3 Side Panel Clipper & `/capture`** saves excerpts with exact URL, title, and timestamp locally in `< 15 ms` so tabs can be closed immediately without losing provenance. |
 | **Context-Switching Cognitive Tax** | Interruptions and tool-switching force workers to compensate with speed at the cost of significantly elevated stress, frustration, and mental effort (*Mark, Gudith, & Klocke, ACM CHI 2008*, [DOI](https://doi.org/10.1145/1357054.1357072)). | **Unified 5-Room Workspace + `⌘K` Palette + Hybrid Semantic Search** unifies clipping, writing, graph exploration, and active recall inside one keyboard-first local vault. |
-| **Cloud GenAI Privacy Leakage** | **48%** of organizations admit employees enter non-public company data into GenAI tools (**62%** internal processes, **45%** employee info, **38%** customer info); **63%** restrict inputs and **27%** banned GenAI (*Cisco 2024 Data Privacy Benchmark Study*; **OWASP LLM02: Sensitive Information Disclosure**). | **On-Device-First Hybrid Routing**: Tagging, summaries, ELI5 simplification, and semantic search stay **100% local** (`Gemini Nano`). Cloud tasks (`Gemini 3.8 Flash`) pass through a **6-class client PII sanitizer** first. |
+| **Cloud GenAI Privacy Leakage** | **48%** of organizations admit employees enter non-public company data into GenAI tools (**62%** internal processes, **45%** employee info, **38%** customer info); **63%** restrict inputs and **27%** banned GenAI (*Cisco 2024 Data Privacy Benchmark Study*; **OWASP LLM02: Sensitive Information Disclosure**). | **On-Device-First Hybrid Routing**: Tagging, summaries, ELI5 simplification, and semantic search stay **100% local** (`Gemini Nano`). Cloud tasks (`Gemini 3.8 Flash`) pass through an **8-class client PII & secret sanitizer** first. |
 | **Forgetting Curve After Reading** | Passive reading decays rapidly along an exponential forgetting curve (*Murre & Dros, PLOS ONE 2015*, [DOI](https://doi.org/10.1371/journal.pone.0120644)); active recall (*Roediger & Karpicke, 2006*) and spaced repetition (*Cepeda et al., 2006*) drive durable retention. | **3-Box Leitner Recall Deck (`/flashcards`)** with **2-Step Human Draft Review & Edit** before committing AI-generated cards to 1-day, 3-day, and 7-day mastery intervals. |
 
 ---
@@ -167,8 +167,8 @@ Every architectural choice in BrainDrop AI directly addresses a documented empir
 ## 🚀 Key Features
 
 ### 1. Chrome Extension MV3 (`v1.0.0`) & The Clipper Desk (`/capture`)
-- **60–30–10 Editorial Clipper**: Dual-mode Obsidian/Parchment Chrome MV3 extension with floating `Clip to BrainDrop` selection trigger, XSS-safe persistent Side Panel (`Sync Pending`, source link, remove), and configurable sync target (*Auto: Live → Localhost*, `brain.tinonurcahya.dev`, or `localhost:3000`).
-- **Multi-Modal Capture Desk**: Capture via **Quick Note**, **Web Clipper URL Extraction**, **Web Speech Voice Memo** (editable before saving), or 1-click **Extension Buffer Sync**, with a live client-side PII warning notice whenever emails, keys, or IDs appear in your draft.
+- **60–30–10 Editorial Clipper + Private Vault Bridge**: Dual-mode Obsidian/Parchment Chrome MV3 extension with floating `Clip to BrainDrop` selection trigger, XSS-safe persistent Side Panel, direct same-origin `postMessage` browser vault bridge (zero serverless cold-start loss & zero cross-user leakage), and `X-Vault-Token` isolated sync target (`Auto`, `brain.tinonurcahya.dev`, or `localhost:3000`).
+- **SSRF-Hardened Multi-Modal Capture Desk**: Capture via **Quick Note**, **Web Clipper URL Extraction** (protected against loopback, RFC-1918 private IPs, and cloud metadata SSRF with a `512 KB` stream cap & HTML entity decoder), **Web Speech Voice Memo**, or automatic **Extension Bridge Sync**, with a live client-side PII pre-flight detector.
 
 ### 2. Smart Manuscript Canvas & Local Inspector (`/notes`)
 - Distraction-free **Tiptap Markdown** editor saved locally with automatic background Gemini Nano triage (summaries & `#tags`).
@@ -190,9 +190,9 @@ Every architectural choice in BrainDrop AI directly addresses a documented empir
 - Hardware-accelerated 3D flip index cards scheduled across **Box 01 (1-day)**, **Box 02 (3-day)**, and **Box 03 (7-day mastered)** with keyboard shortcuts (`Space` to flip, `← / →` to browse, `1 / 2 / 3` to rate).
 - **2-Step Human-in-the-Loop Generation**: Click **Generate from Note** to draft Q&A cards, then edit questions, answers, difficulty levels, add blank cards, or delete weak prompts before clicking **Save N Cards to Deck**.
 
-### 7. Telemetry & Privacy Ledger (`/dashboard`)
+### 7. Telemetry, Privacy Ledger & Portable Backup (`/dashboard`)
 - Real-time accounting of **On-Device Sovereignty Ratio**, **Inference Latency Benchmark** (`Gemini Nano` vs. `Gemini 3.8 Flash`), **Vault Topics**, **30-Day Vault Activity**, and a filterable **Hybrid Inference Audit Ledger**.
-- **Full Data Portability**: 1-click **Export Vault (`.md`)** (all notes + flashcards) and **Export CSV** (RFC-4180 compliant audit log of every local & cloud operation).
+- **Sovereign IndexedDB & Cross-Device Portability**: All notes, Trash, Leitner study cards, and telemetry persist in browser **IndexedDB** (`braindrop_sovereign_vault`, auto-migrated from `localStorage`). Includes 1-click **Export Vault (`.md`)**, **Export CSV** (RFC-4180 audit log), **Export Backup (`.json`)**, **Export Archive (`.zip` Obsidian-compatible multi-file bundle)**, and **Import Backup (`.json` / `.md`)** restore.
 
 ### 8. 30-Day Trash (Soft-Delete & Auto-Purge)
 - Deleting notes (`/notes`) or study cards (`/flashcards`) moves them safely to a **30-day Trash** tab with an instant **Undo** toast, live countdown (`30d left`), **read-only Trash preview** for notes, 1-click **Restore**, 2-click **Empty Trash** confirmation, and automatic expiration purging after 30 days.
@@ -202,8 +202,8 @@ Every architectural choice in BrainDrop AI directly addresses a documented empir
 - Replay anytime via **`Guided Tour`** in the top hairline ribbon or **`⌘K`**, and restore your original vault cleanly with **`Exit Demo`**.
 
 ### 10. Global `EN / ID` Localization, Venom Dual-Theme & Offline PWA
-- Instant **English ↔ Bahasa Indonesia** switching synchronized across the Landing Page, all 5 Workspace rooms, modals, Trash, HUD, and Guided Tour (accessible via `⌘K`, mobile drawer, Landing `MENU`, and Tour card).
-- Live **ViewTransition SVG Tendril-Web Mask** smoothly revealing **Parchment (`#FFFCF8`) ↔ Obsidian (`#12110E`)** surfaces, plus native Next.js App Router **Offline PWA Manifest** (`/manifest.webmanifest`).
+- Instant **English ↔ Bahasa Indonesia** switching synchronized across the Landing Page, all 5 Workspace rooms, modals, Trash, HUD, error boundaries, and Guided Tour (accessible via `⌘K`, mobile drawer, Landing `MENU`, and Tour card).
+- Live **ViewTransition SVG Tendril-Web Mask** smoothly revealing **Parchment (`#FFFCF8`) ↔ Obsidian (`#12110E`)** surfaces, backed by an **Offline App Shell Service Worker** (`/sw.js`) + PWA Manifest (`/manifest.webmanifest`) so the entire vault reloads offline without internet.
 
 ---
 
@@ -213,9 +213,9 @@ BrainDrop AI enforces a strict separation between **on-device inference**, **det
 
 | Layer | Runtime Engine | Responsibilities | Outbound Network |
 | :--- | :--- | :--- | :--- |
-| **On-Device AI** | Chrome Built-in AI (`Gemini Nano 4`) + Local Semantic Index | Auto-tagging, quick summaries, ELI5 simplification, hybrid semantic search, note-to-note link discovery | **0 bytes** (100% in browser memory) |
-| **Deterministic Client Logic** | TypeScript (`@braindrop/core` + Zustand) | 6-class PII & secret regex redaction, concentric radial orbit math, screen-space LOD collision, Leitner scheduling, 30-day Trash auto-purge, RFC-4180 CSV & Markdown export | **0 bytes** |
-| **Sanitized Cloud AI** | Firebase AI Logic (`Gemini 3.8 Flash` / `2.5 Flash`) + Offline Fallback | Multi-note synthesis, analytical manuscript expansion, 5-language technical translation, flashcard draft extraction | **Sanitized text only** (`[REDACTED_*]` tokens) |
+| **On-Device AI** | Chrome 138+ Built-in AI (`LanguageModel`, `Translator`, legacy `window.ai`) + Local Semantic Index | Auto-tagging, quick summaries, ELI5 simplification, local translation, hybrid semantic search, note-to-note link discovery | **0 bytes** (100% in browser memory) |
+| **Deterministic Client Logic** | TypeScript (`@braindrop/core` + Zustand + IndexedDB) | 8-class PII & secret regex redaction, concentric radial orbit math, screen-space LOD collision, Leitner scheduling, 30-day Trash auto-purge, PKZIP `.zip` / `.json` / `.md` / RFC-4180 `.csv` backup & restore | **0 bytes** |
+| **Sanitized Cloud AI** | Dual Server Gemini Engine (`GEMINI_API_KEY` REST + `firebase/ai` `Gemini 3.8 Flash`) + Rate Limiter | Multi-note synthesis, analytical manuscript expansion, 5-language technical translation, flashcard draft extraction (with instant offline fallback) | **Sanitized text only** (`[REDACTED_*]` tokens) |
 
 ### System Topology
 
@@ -260,9 +260,10 @@ BrainDrop AI enforces a strict separation between **on-device inference**, **det
 | :--- | :--- |
 | **Framework** | Next.js 15 (App Router, React 19, TypeScript 5 Strict Mode) |
 | **Monorepo Orchestration** | Turborepo (`apps/web`, `apps/extension`, `packages/core`, `packages/ai-logic`) |
-| **Hybrid AI Runtime** | Chrome Built-in AI (`window.ai` / `LanguageModel`) + Official Firebase AI Logic SDK (`firebase/ai`) + Firebase App Check |
+| **Hybrid AI Runtime** | Chrome 138+ Built-in AI (`LanguageModel`, `Translator`, `window.ai`) + Google Gemini `gemini-3.8-flash` Server API + Firebase AI Logic (`firebase/ai`) & App Check |
 | **Rich Editor & Canvas** | Tiptap / ProseMirror (Markdown + Task Lists), Custom 60 FPS HTML5 Canvas Radial Constellation Engine |
-| **State & Persistence** | Zustand (`persist` middleware), Browser Local Storage / Session Backup, Offline PWA Web Manifest |
+| **State & Persistence** | Zustand (`persist` middleware), Browser IndexedDB (`braindrop_sovereign_vault`) + Portable `.json`/`.zip` Backup, Offline PWA Service Worker (`/sw.js`) |
+| **Security & Hardening** | 8-Class Client PII/Secret Redactor, SSRF URL & Redirect Validator (`512 KB` stream cap), Per-IP Sliding-Window Rate Limiter, Strict CSP & HTTP Security Headers |
 | **Motion & Styling** | Tailwind CSS 4, GSAP ScrollTrigger + Lenis (Landing Scrollytelling), Framer Motion, Native View Transition API + Live SVG Masks |
 | **Companion Extension** | Chrome Extension Manifest V3 (Service Worker, Side Panel API, Content Script, Pure-Node PNG Icon & Zip Packager) |
 
@@ -298,12 +299,12 @@ braindrop-ai/
 │       ├── popup.html/js, sidepanel.html/js
 │       └── scripts/                          # generate-icons.js (Obsidian B PNGs) & package-extension.js
 ├── packages/
-│   ├── core/                                 # Shared types, deterministic 6-class PII sanitizer, formatters
-│   └── ai-logic/                             # Hybrid router, capability detector, prompt templates, offline simulation
+│   ├── core/                                 # Shared types, 8-class PII/secret sanitizer, SSRF validator, PKZIP builder, formatters
+│   └── ai-logic/                             # Chrome 138+ LanguageModel/Translator runner, hybrid router, prompt templates
 ├── docs/
 │   ├── screenshot/                           # 25 Desktop & Mobile Light/Dark showcase screenshots
 │   └── *.md                                  # RESEARCH_EVIDENCE, PRD, ARCHITECTURE, AI_SPEC, DATABASE, DESIGN_RULES, SUBMISSION, GAP
-├── tests/unit/                               # Test workspace root
+├── tests/unit/                               # Automated node:test suites (PII sanitizer, SSRF guard, Trash math, PKZIP & Chrome 138+ AI)
 ├── package.json
 └── turbo.json
 ```
@@ -324,12 +325,14 @@ npm install
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-*(Note: BrainDrop AI works completely out of the box with zero API keys—including 1-Click `/demo`, On-Device Semantic Search, Expand/Translate fallbacks, Flashcard Review, 30-Day Trash, and CSV Export. Provide `NEXT_PUBLIC_FIREBASE_*` and `GEMINI_MODEL` to route sanitized cloud calls to live Firebase AI Logic.)*
+*(Note: BrainDrop AI works out of the box with zero API keys via on-device Chrome Built-in AI and deterministic local fallbacks. Add `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey) in `apps/web/.env.local` — and in Vercel Environment Variables for production — to activate live `gemini-3.8-flash` cloud synthesis, expansion, translation, and flashcard drafting.)*
 
-### 3. Run the Development Server
+### 3. Run the Development Server & Verification Suite
 
 ```bash
-npm run dev
+npm run dev          # Start Next.js workspace on http://localhost:3000
+npm test             # Run automated unit tests (PII sanitizer, SSRF guard, Trash, PKZIP, Chrome 138+ AI)
+npm run typecheck    # Run strict TypeScript verification across all workspaces
 ```
 
 Open `http://localhost:3000` (or jump straight into `http://localhost:3000/demo` for the 15-note guided walkthrough).
@@ -370,11 +373,11 @@ npm --workspace apps/extension run build
 - [x] Multi-note sanitized cloud synthesis (`SynthesisStudioModal`)
 - [x] Locked concentric radial orbits Knowledge Graph with anti-collision LOD labels (`/graph`)
 - [x] 3-box Leitner Recall Deck with 2-step editable AI draft review (`/flashcards`)
-- [x] Persisted Telemetry & Privacy Ledger with Markdown Vault & RFC-4180 CSV export (`/dashboard`)
+- [x] Persisted IndexedDB Telemetry & Privacy Ledger with `.md`, RFC-4180 `.csv`, `.json` backup, `.zip` archive & restore importer (`/dashboard`)
 - [x] 30-day Trash (soft-delete, Undo toast, read-only preview, auto-purge) in `/notes` & `/flashcards`
 - [x] 1-click `/demo` sandbox (15 notes / 12 cards) with 8-step bilingual cross-route guided spotlight tour
-- [x] Global `EN / ID` workspace localization & Offline PWA Web App Manifest
-- [x] Redesigned Chrome Extension MV3 (`v1.0.0`, 60–30–10 theme, Obsidian `B` icons, configurable sync, XSS-safe Side Panel)
+- [x] Global `EN / ID` workspace localization, Offline PWA Service Worker (`/sw.js`), CSP & SSRF hardening, and automated `node:test` CI suite
+- [x] Redesigned Chrome Extension MV3 (`v1.0.0`, 60–30–10 theme, private browser vault bridge, configurable sync, XSS-safe Side Panel)
 - [x] Peer-reviewed research & security validation documentation (`docs/RESEARCH_EVIDENCE.md`)
 
 ---
