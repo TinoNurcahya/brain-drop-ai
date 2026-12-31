@@ -1,4 +1,5 @@
 import type { NoteStoreItem } from "@/stores/notes-store";
+import { runChromeLocalPrompt } from "@braindrop/ai-logic";
 import { useTelemetryStore } from "@/stores/telemetry-store";
 
 export interface SemanticMatch {
@@ -388,33 +389,26 @@ export async function rankNotesSemantically(
   const baseline = scoreNotesLocally(trimmed, notes);
   let usedNano = false;
 
-  const winAi = typeof window !== "undefined" ? (window as any).ai : null;
-  const globalLm =
-    typeof self !== "undefined" ? (self as any).LanguageModel : null;
-  const lmFactory = winAi?.languageModel || globalLm;
-
-  if (lmFactory?.create && notes.length <= 25) {
+  if (notes.length <= 25) {
     try {
-      const nanoPromise = (async () => {
-        const session = await lmFactory.create();
-        const catalog = notes
-          .map(
-            (n) =>
-              `${n.id}: ${n.title} [${n.tags.join(", ")}] - ${(n.summary || n.plainText || "").slice(0, 110)}`
-          )
-          .join("\n");
-        const prompt = `Given the search query "${trimmed}", return a JSON array of matching note IDs with relevance scores (0.60 to 0.96), e.g. [{"id":"note-1","score":0.91}]. Only include conceptually relevant notes. Output JSON only.\n\nNotes:\n${catalog}`;
-        const raw = await session.prompt(prompt);
-        session.destroy?.();
-        const cleanJson = raw.replace(/```json|```/g, "").trim();
-        return JSON.parse(cleanJson) as Array<{ id: string; score: number }>;
-      })();
+      const catalog = notes
+        .map(
+          (n) =>
+            `${n.id}: ${n.title} [${n.tags.join(", ")}] - ${(n.summary || n.plainText || "").slice(0, 110)}`
+        )
+        .join("\n");
+      const prompt = `Given the search query "${trimmed}", return a JSON array of matching note IDs with relevance scores (0.60 to 0.96), e.g. [{"id":"note-1","score":0.91}]. Only include conceptually relevant notes. Output JSON only.\n\nNotes:\n${catalog}`;
+      const raw = await runChromeLocalPrompt(prompt, {
+        outputLanguage: "en",
+        timeoutMs: 850,
+      });
 
-      const timeoutPromise = new Promise<null>((resolve) =>
-        setTimeout(() => resolve(null), 850)
-      );
-
-      const nanoRanked = await Promise.race([nanoPromise, timeoutPromise]);
+      const nanoRanked = raw
+        ? (JSON.parse(raw.replace(/```json|```/g, "").trim()) as Array<{
+            id: string;
+            score: number;
+          }>)
+        : null;
       if (Array.isArray(nanoRanked) && nanoRanked.length > 0) {
         usedNano = true;
         const byId = new Map<string, SemanticMatch>(

@@ -1,5 +1,5 @@
 // BrainDrop AI — Extension Background Service Worker (Manifest V3)
-// Supports configurable vault endpoint (Production live URL, Localhost dev, or custom)
+// Supports private per-vault token pairing + direct client bridge + configurable endpoint
 
 const DEFAULT_ENDPOINTS = [
   "https://brain.tinonurcahya.dev",
@@ -11,10 +11,13 @@ function normalizeBaseUrl(rawUrl) {
   return rawUrl.trim().replace(/\/+$/, "");
 }
 
-function getStoredEndpoint() {
+function getStoredSyncConfig() {
   return new Promise((resolve) => {
-    chrome.storage.local.get(["vaultBaseUrl"], (res) => {
-      resolve(normalizeBaseUrl(res.vaultBaseUrl || ""));
+    chrome.storage.local.get(["vaultBaseUrl", "vaultToken"], (res) => {
+      resolve({
+        vaultBaseUrl: normalizeBaseUrl(res.vaultBaseUrl || ""),
+        vaultToken: typeof res.vaultToken === "string" ? res.vaultToken : "",
+      });
     });
   });
 }
@@ -33,12 +36,15 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-// Push a clip to the active BrainDrop web app endpoint with automatic fallback
+// Push a clip to the paired BrainDrop web app endpoint (isolated via X-Vault-Token)
 async function syncToWebApp(clip) {
-  const preferred = await getStoredEndpoint();
-  const candidates = preferred
-    ? [preferred]
-    : DEFAULT_ENDPOINTS;
+  const { vaultBaseUrl, vaultToken } = await getStoredSyncConfig();
+  if (!vaultToken || vaultToken.length < 16) {
+    // Stored safely in chrome.storage.local; direct content-script bridge imports it on next vault visit
+    return { synced: false, endpoint: vaultBaseUrl || DEFAULT_ENDPOINTS[0] };
+  }
+
+  const candidates = vaultBaseUrl ? [vaultBaseUrl] : DEFAULT_ENDPOINTS;
 
   for (const baseUrl of candidates) {
     try {
@@ -46,7 +52,10 @@ async function syncToWebApp(clip) {
       const timeoutId = setTimeout(() => controller.abort(), 3500);
       const res = await fetch(`${baseUrl}/api/clips`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Vault-Token": vaultToken,
+        },
         body: JSON.stringify(clip),
         signal: controller.signal,
       });
@@ -55,28 +64,29 @@ async function syncToWebApp(clip) {
         return { synced: true, endpoint: baseUrl };
       }
     } catch {
-      // Try next candidate or stay safely queued in chrome.storage.local
+      // Remain safely queued in chrome.storage.local for direct client bridge transfer
     }
   }
 
-  return { synced: false, endpoint: preferred || DEFAULT_ENDPOINTS[0] };
+  return { synced: false, endpoint: vaultBaseUrl || DEFAULT_ENDPOINTS[0] };
 }
 
 function saveClipRecord(clip) {
   return new Promise((resolve) => {
     chrome.storage.local.get(["clips"], (result) => {
       const clips = Array.isArray(result.clips) ? result.clips : [];
-      const next = [clip, ...clips].slice(0, 100);
+      const next = [clip, ...clips].slice(0, 200);
       chrome.storage.local.set({ clips: next }, () => resolve(next));
     });
   });
 }
 
-function updateClipSyncStatus(clipId, synced) {
+function updateClipSyncStatus(clipIds, synced) {
+  const idSet = new Set(Array.isArray(clipIds) ? clipIds : [clipIds]);
   return new Promise((resolve) => {
     chrome.storage.local.get(["clips"], (result) => {
       const clips = Array.isArray(result.clips) ? result.clips : [];
-      const next = clips.map((c) => (c.id === clipId ? { ...c, synced } : c));
+      const next = clips.map((c) => (idSet.has(c.id) ? { ...c, synced } : c));
       chrome.storage.local.set({ clips: next }, () => resolve(next));
     });
   });
@@ -85,6 +95,7 @@ function updateClipSyncStatus(clipId, synced) {
 // Context menu click handler
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === "braindrop-clip" && info.selectionText) {
+    const nowIso = new Date().toISOString();
     const clip = {
       id: `clip-${Date.now()}`,
       text: info.selectionText.trim(),
@@ -92,6 +103,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       sourceTitle: tab?.title || "Web Clip",
       tags: ["web-clip"],
       timestamp: Date.now(),
+      createdAt: nowIso,
       synced: false,
     };
 
@@ -112,14 +124,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
     }
 
+    const nowIso = new Date().toISOString();
     const clip = {
       id: `clip-${Date.now()}`,
       text,
       sourceUrl: message.sourceUrl || "",
       sourceTitle: message.sourceTitle || "Quick Note",
       selectedHtml: message.selectedHtml || "",
-      tags: Array.isArray(message.tags) && message.tags.length > 0 ? message.tags : ["web-clip"],
+      tags:
+        Array.isArray(message.tags) && message.tags.length > 0
+          ? message.tags
+          : ["web-clip"],
       timestamp: Date.now(),
+      createdAt: nowIso,
       synced: false,
     };
 
@@ -138,6 +155,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
     })();
 
+    return true;
+  }
+
+  if (message.type === "PAIR_VAULT_TOKEN") {
+    const cleanToken =
+      typeof message.vaultToken === "string" ? message.vaultToken.trim() : "";
+    const updates = {};
+    if (cleanToken.length >= 16) {
+      updates.vaultToken = cleanToken;
+    }
+    chrome.storage.local.get(["vaultBaseUrl"], (existing) => {
+      if (
+        !existing.vaultBaseUrl &&
+        typeof message.vaultOrigin === "string" &&
+        /^https?:\/\//i.test(message.vaultOrigin)
+      ) {
+        updates.vaultBaseUrl = normalizeBaseUrl(message.vaultOrigin);
+      }
+      chrome.storage.local.set(updates, () => {
+        sendResponse({ success: true });
+      });
+    });
+    return true;
+  }
+
+  if (message.type === "MARK_CLIPS_SYNCED") {
+    const ids = Array.isArray(message.ids) ? message.ids : [];
+    updateClipSyncStatus(ids, true).then(() => {
+      sendResponse({ success: true });
+    });
     return true;
   }
 

@@ -1,7 +1,70 @@
 // BrainDrop AI — Content Script
-// Sharp 0px archival floating "Clip to BrainDrop" action on text selection (60-30-10 compliant)
+// 1. Sharp 0px archival floating "Clip to BrainDrop" action on text selection (60-30-10 compliant)
+// 2. Trusted-origin direct vault bridge on BrainDrop Web App (100% private client-side clip transfer)
 
 let clipButton = null;
+
+const DEFAULT_TRUSTED_ORIGINS = new Set([
+  "https://brain.tinonurcahya.dev",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+]);
+
+function isBrainDropWebOrigin() {
+  const origin = window.location.origin;
+  if (DEFAULT_TRUSTED_ORIGINS.has(origin)) return true;
+  // Also recognize BrainDrop workspace markers on self-hosted / preview deployments
+  return Boolean(
+    document.querySelector('meta[property="og:site_name"][content="BrainDrop AI"]') ||
+      document.title.includes("BrainDrop AI")
+  );
+}
+
+function setupDirectVaultBridge() {
+  if (!isBrainDropWebOrigin()) return;
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window) return;
+    if (event.origin !== window.location.origin) return;
+
+    const data = event.data;
+    if (!data || data.source !== "braindrop-web") return;
+
+    if (data.type === "BRAINDROP_REQUEST_EXTENSION_CLIPS") {
+      if (typeof data.vaultToken === "string" && data.vaultToken.length >= 16) {
+        chrome.runtime.sendMessage({
+          type: "PAIR_VAULT_TOKEN",
+          vaultToken: data.vaultToken,
+          vaultOrigin: window.location.origin,
+        });
+      }
+
+      chrome.runtime.sendMessage({ type: "GET_CLIPS" }, (response) => {
+        const clips = Array.isArray(response?.clips) ? response.clips : [];
+        window.postMessage(
+          {
+            source: "braindrop-extension",
+            type: "BRAINDROP_EXTENSION_CLIPS_PAYLOAD",
+            clips,
+          },
+          window.location.origin
+        );
+
+        const unsyncedIds = clips
+          .filter((c) => c && c.id && !c.synced)
+          .map((c) => c.id);
+        if (unsyncedIds.length > 0) {
+          chrome.runtime.sendMessage({
+            type: "MARK_CLIPS_SYNCED",
+            ids: unsyncedIds,
+          });
+        }
+      });
+    }
+  });
+}
+
+setupDirectVaultBridge();
 
 function createClipButton() {
   if (clipButton) return clipButton;
@@ -60,7 +123,7 @@ function handleClip() {
         showNotification(
           response.synced
             ? "Clipped & synced to BrainDrop"
-            : "Clipped locally in extension"
+            : "Clipped locally — auto-imports when you open BrainDrop"
         );
       }
     }

@@ -13,6 +13,7 @@ import {
   Shield,
 } from "lucide-react";
 import { sanitize } from "@braindrop/core";
+import { runChromeLocalPrompt } from "@braindrop/ai-logic";
 import { toast } from "sonner";
 import { useNotesStore } from "@/stores/notes-store";
 import { useLocale } from "@/components/layout/LocaleProvider";
@@ -125,7 +126,28 @@ export default function CapturePage() {
     };
   }, []);
 
-  // Hybrid Analysis: Chrome Built-in Gemini Nano first -> /api/ai/analyze fallback
+  // Auto-sync any pending Chrome Extension clips when Capture room mounts or regains focus
+  useEffect(() => {
+    let active = true;
+    const autoPull = async () => {
+      const imported = await importClipsFromApi();
+      if (active && imported > 0) {
+        toast.success(`Imported ${imported} clip(s) from Chrome Extension`);
+      }
+    };
+    autoPull();
+
+    const onFocus = () => {
+      autoPull();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [importClipsFromApi]);
+
+  // Hybrid Analysis: Chrome 138+ Built-in Gemini Nano first -> /api/ai/analyze fallback
   const runHybridAnalysis = useCallback(
     async (
       title: string,
@@ -134,39 +156,31 @@ export default function CapturePage() {
       fallbackTag: string
     ): Promise<AnalysisOutcome> => {
       const startMs = performance.now();
-      const winAi = typeof window !== "undefined" ? (window as any).ai : null;
+      const localResponse = await runChromeLocalPrompt(
+        `Summarize this note in 1-2 concise sentences and suggest 3 lowercase tags.\n\nTitle: ${title}\nContent:\n${content.slice(0, 1500)}`,
+        { outputLanguage: "en" }
+      );
 
-      if (winAi?.languageModel) {
-        let session: any = null;
-        try {
-          session = await winAi.languageModel.create();
-          const prompt = `Summarize this note in 1-2 concise sentences and suggest 3 lowercase tags.\n\nTitle: ${title}\nContent:\n${content.slice(0, 1500)}`;
-          const response: string = await session.prompt(prompt);
-          const latencyMs = Math.max(12, Math.round(performance.now() - startMs));
-          const lines = response
-            .split("\n")
-            .map((l) => l.trim())
-            .filter(Boolean);
-          const tagMatches =
-            response.match(/#[a-z0-9_-]+/gi)?.map((t) => t.slice(1).toLowerCase()) ||
-            [];
-          const mergedTags = Array.from(
-            new Set([...existingTags, ...tagMatches, fallbackTag].filter(Boolean))
-          ).slice(0, 5);
+      if (localResponse) {
+        const latencyMs = Math.max(12, Math.round(performance.now() - startMs));
+        const lines = localResponse
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const tagMatches =
+          localResponse
+            .match(/#[a-z0-9_-]+/gi)
+            ?.map((t) => t.slice(1).toLowerCase()) || [];
+        const mergedTags = Array.from(
+          new Set([...existingTags, ...tagMatches, fallbackTag].filter(Boolean))
+        ).slice(0, 5);
 
-          return {
-            summary: lines[0] || content.slice(0, 140),
-            tags: mergedTags,
-            aiMode: "on-device",
-            latencyMs,
-          };
-        } catch {
-          // Fall through cleanly to /api/ai/analyze
-        } finally {
-          try {
-            session?.destroy?.();
-          } catch {}
-        }
+        return {
+          summary: lines[0] || content.slice(0, 140),
+          tags: mergedTags,
+          aiMode: "on-device",
+          latencyMs,
+        };
       }
 
       try {
@@ -301,13 +315,19 @@ export default function CapturePage() {
         body: JSON.stringify({ url: urlInput }),
       });
 
-      if (!res.ok) throw new Error("Failed to scrape URL");
-
       const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to scrape URL");
+      }
+
       setScrapedData(data);
       toast.success("Page context extracted");
-    } catch {
-      toast.error("Could not fetch URL. Paste the passage in Quick Note instead.");
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not fetch URL. Paste the passage in Quick Note instead.";
+      toast.error(msg);
     } finally {
       setIsProcessing(false);
     }

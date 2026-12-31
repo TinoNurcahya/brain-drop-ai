@@ -18,6 +18,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { runChromeLocalPrompt } from "@braindrop/ai-logic";
 import {
   useNotesStore,
   NoteStoreItem,
@@ -237,48 +238,44 @@ export default function NotesPage() {
       const startMs = performance.now();
 
       try {
-        const winAi = typeof window !== "undefined" ? (window as any).ai : null;
-
-        if (winAi?.languageModel) {
-          try {
-            const session = await winAi.languageModel.create();
-            const prompt = `Analyze this note and provide:
+        const localResponse = await runChromeLocalPrompt(
+          `Analyze this note and provide:
 1. A 1-2 sentence executive summary.
 2. 3-5 lowercase tags separated by commas.
 
 Content:
-${noteToAnalyze.content.slice(0, 1500)}`;
+${noteToAnalyze.content.slice(0, 1500)}`,
+          { outputLanguage: "en" }
+        );
 
-            const response = await session.prompt(prompt);
-            session.destroy();
+        if (localResponse) {
+          const latencyMs = Math.round(performance.now() - startMs);
+          const lines = localResponse
+            .split("\n")
+            .filter((l: string) => l.trim().length > 0);
+          const summary = lines[0] || "Summary generated locally on-device.";
+          const tagMatches =
+            localResponse.match(/#[a-z0-9_-]+|[a-z0-9_-]{3,}/gi) || [];
+          const newTags = Array.from(
+            new Set([
+              ...noteToAnalyze.tags,
+              ...tagMatches
+                .slice(0, 4)
+                .map((t: string) => t.replace(/^#/, "").toLowerCase()),
+            ])
+          );
 
-            const latencyMs = Math.round(performance.now() - startMs);
-            const lines = response
-              .split("\n")
-              .filter((l: string) => l.trim().length > 0);
-            const summary = lines[0] || "Summary generated locally on-device.";
-            const tagMatches = response.match(/#[a-z0-9_-]+|[a-z0-9_-]{3,}/gi) || [];
-            const newTags = Array.from(
-              new Set([
-                ...noteToAnalyze.tags,
-                ...tagMatches.slice(0, 4).map((t: string) => t.replace(/^#/, "").toLowerCase()),
-              ])
-            );
+          updateNote(noteToAnalyze.id, {
+            summary,
+            tags: newTags,
+            aiProcessed: true,
+            aiMode: "on-device",
+            aiLatencyMs: latencyMs,
+          });
 
-            updateNote(noteToAnalyze.id, {
-              summary,
-              tags: newTags,
-              aiProcessed: true,
-              aiMode: "on-device",
-              aiLatencyMs: latencyMs,
-            });
-
-            toast.success("Summary & tags updated locally (Gemini Nano)");
-            setIsAnalyzing(false);
-            return;
-          } catch {
-            // Fall through to hybrid route
-          }
+          toast.success("Summary & tags updated locally (Gemini Nano)");
+          setIsAnalyzing(false);
+          return;
         }
 
         const res = await fetch("/api/ai/analyze", {

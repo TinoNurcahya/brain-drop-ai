@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sanitize } from "@braindrop/core";
 import { executeFirebaseAI } from "@/lib/firebase-ai";
+import { enforceRateLimit, MAX_AI_CONTENT_CHARS } from "@/lib/api-guard";
 
 export type TransformAction = "expand" | "translate";
 export type TargetLanguage =
@@ -129,6 +130,9 @@ ${sentences.map((s) => `${s}.`).join(" ") || clean}${codeAppendix}`;
 }
 
 export async function POST(req: NextRequest) {
+  const rateLimited = enforceRateLimit(req, "ai-transform");
+  if (rateLimited) return rateLimited;
+
   const startTime = performance.now();
 
   try {
@@ -140,10 +144,17 @@ export async function POST(req: NextRequest) {
       targetLanguage = "Indonesian",
     } = body;
 
-    if (!content || content.trim().length === 0) {
+    if (!content || typeof content !== "string" || content.trim().length === 0) {
       return NextResponse.json(
         { error: "Note content is required." },
         { status: 400 }
+      );
+    }
+
+    if (content.length > MAX_AI_CONTENT_CHARS) {
+      return NextResponse.json(
+        { error: `Content exceeds maximum length (${MAX_AI_CONTENT_CHARS} chars).` },
+        { status: 413 }
       );
     }
 

@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { executeFirebaseAI } from "@/lib/firebase-ai";
+import {
+  enforceRateLimit,
+  MAX_AI_CONTENT_CHARS,
+  MAX_SYNTHESIS_NOTES,
+} from "@/lib/api-guard";
 import { sanitize } from "@braindrop/core";
 
 interface NotePayloadItem {
@@ -75,6 +80,9 @@ function synthesizeLocally(
 }
 
 export async function POST(req: NextRequest) {
+  const rateLimited = enforceRateLimit(req, "ai-synthesize");
+  if (rateLimited) return rateLimited;
+
   const startTime = performance.now();
 
   try {
@@ -85,6 +93,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "At least 2 notes are required to generate a multi-document synthesis." },
         { status: 400 }
+      );
+    }
+
+    if (notes.length > MAX_SYNTHESIS_NOTES) {
+      return NextResponse.json(
+        { error: `Maximum ${MAX_SYNTHESIS_NOTES} notes allowed per synthesis request.` },
+        { status: 413 }
+      );
+    }
+
+    const totalChars = notes.reduce((acc, n) => acc + (n.content?.length || 0), 0);
+    if (totalChars > MAX_AI_CONTENT_CHARS * 2) {
+      return NextResponse.json(
+        { error: "Combined synthesis payload exceeds maximum token budget." },
+        { status: 413 }
       );
     }
 
@@ -129,6 +152,7 @@ Do not wrap your output in code blocks, return pure parseable JSON.`;
     try {
       const fbResult = await executeFirebaseAI(promptText, {
         model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+        responseMimeType: "application/json",
       });
 
       if (fbResult.text) {

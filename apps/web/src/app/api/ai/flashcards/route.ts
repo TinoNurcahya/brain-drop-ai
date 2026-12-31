@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { executeFirebaseAI } from "@/lib/firebase-ai";
+import { enforceRateLimit, MAX_AI_CONTENT_CHARS } from "@/lib/api-guard";
 import { sanitize } from "@braindrop/core";
 
 interface FlashcardResponseItem {
@@ -60,13 +61,23 @@ function extractHeuristicFlashcards(
 }
 
 export async function POST(req: NextRequest) {
+  const rateLimited = enforceRateLimit(req, "ai-flashcards");
+  if (rateLimited) return rateLimited;
+
   try {
     const { title, content } = await req.json();
 
-    if (!content || typeof content !== "string") {
+    if (!content || typeof content !== "string" || content.trim().length === 0) {
       return NextResponse.json(
         { error: "Content is required to generate flashcards." },
         { status: 400 }
+      );
+    }
+
+    if (content.length > MAX_AI_CONTENT_CHARS) {
+      return NextResponse.json(
+        { error: `Content exceeds maximum length (${MAX_AI_CONTENT_CHARS} chars).` },
+        { status: 413 }
       );
     }
 
@@ -99,6 +110,7 @@ Do not include markdown wrappers, only pure JSON.`;
     try {
       const fbResult = await executeFirebaseAI(promptText, {
         model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+        responseMimeType: "application/json",
       });
 
       if (fbResult.text) {

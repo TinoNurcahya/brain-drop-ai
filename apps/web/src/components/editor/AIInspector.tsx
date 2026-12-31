@@ -11,6 +11,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  runChromeLocalPrompt,
+  runChromeLocalTranslate,
+} from "@braindrop/ai-logic";
 import { useNotesStore, NoteStoreItem } from "@/stores/notes-store";
 import { useTelemetryStore } from "@/stores/telemetry-store";
 import { useLocale } from "@/components/layout/LocaleProvider";
@@ -105,19 +109,11 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
     const startMs = performance.now();
 
     try {
-      const winAi = typeof window !== "undefined" ? (window as any).ai : null;
-      let simplifiedText = "";
-
-      if (winAi?.languageModel) {
-        try {
-          const session = await winAi.languageModel.create();
-          const response = await session.prompt(
-            `Rewrite this note in plain, intuitive everyday language (Explain Like I'm 5, ELI5). Keep it to 2 concise sentences:\n\n${note.content.slice(0, 1500)}`
-          );
-          session.destroy();
-          simplifiedText = response.trim();
-        } catch {}
-      }
+      let simplifiedText =
+        (await runChromeLocalPrompt(
+          `Rewrite this note in plain, intuitive everyday language (Explain Like I'm 5, ELI5). Keep it to 2 concise sentences:\n\n${note.content.slice(0, 1500)}`,
+          { outputLanguage: "en" }
+        )) || "";
 
       if (!simplifiedText) {
         await new Promise((r) => setTimeout(r, 65));
@@ -253,59 +249,64 @@ export function AIInspector({ note, onAnalyze, isAnalyzing }: AIInspectorProps) 
     const startMs = performance.now();
 
     try {
-      // 1. Attempt Chrome Built-in AI On-Device Session if available
-      const winAi = typeof window !== "undefined" ? (window as any).ai : null;
-      const globalLm =
-        typeof self !== "undefined" ? (self as any).LanguageModel : null;
-      const lmFactory = winAi?.languageModel || globalLm;
+      // 1. Attempt Chrome 138+ Built-in AI On-Device Session (Translator / LanguageModel)
+      let localOut: string | null = null;
+      if (action === "translate") {
+        localOut = await runChromeLocalTranslate(
+          rawText.slice(0, 2200),
+          targetLanguage
+        );
+      }
 
-      if (lmFactory?.create) {
-        try {
-          const session = await lmFactory.create();
-          const localPrompt =
-            action === "expand"
-              ? `Expand and elaborate on this research note with deeper architectural context, practical implications, and structured Markdown subheadings:\n\nTitle: ${note.title}\n\n${rawText.slice(0, 2200)}`
-              : `Translate this research note accurately into ${targetLanguage}, preserving Markdown structure and code blocks:\n\nTitle: ${note.title}\n\n${rawText.slice(0, 2200)}`;
-          const localOut = await session.prompt(localPrompt);
-          session.destroy?.();
+      if (!localOut) {
+        const attestedLang =
+          action === "translate" && targetLanguage === "Japanese"
+            ? "ja"
+            : action === "translate" && targetLanguage === "Spanish"
+              ? "es"
+              : "en";
+        const localPrompt =
+          action === "expand"
+            ? `Expand and elaborate on this research note with deeper architectural context, practical implications, and structured Markdown subheadings:\n\nTitle: ${note.title}\n\n${rawText.slice(0, 2200)}`
+            : `Translate this research note accurately into ${targetLanguage}, preserving Markdown structure and code blocks:\n\nTitle: ${note.title}\n\n${rawText.slice(0, 2200)}`;
+        localOut = await runChromeLocalPrompt(localPrompt, {
+          outputLanguage: attestedLang,
+        });
+      }
 
-          if (localOut && localOut.trim().length > 0) {
-            const latencyMs = Math.max(
-              32,
-              Math.round(performance.now() - startMs)
-            );
-            setTransformPreview({
-              action,
-              targetLanguage:
-                action === "translate" ? targetLanguage : undefined,
-              output: localOut.trim(),
-              tier: "on-device",
-              engineLabel: "Gemini Nano · Local",
-              latencyMs,
-              piiSanitized: false,
-            });
+      if (localOut && localOut.trim().length > 0) {
+        const latencyMs = Math.max(
+          32,
+          Math.round(performance.now() - startMs)
+        );
+        setTransformPreview({
+          action,
+          targetLanguage:
+            action === "translate" ? targetLanguage : undefined,
+          output: localOut.trim(),
+          tier: "on-device",
+          engineLabel: "Gemini Nano · Local",
+          latencyMs,
+          piiSanitized: false,
+        });
 
-            logOperation({
-              operation: action,
-              tier: "on-device",
-              model: "gemini-nano",
-              noteTitle: note.title || "Untitled Note",
-              noteId: note.id,
-              latencyMs,
-              inputBytes: rawText.length * 2,
-              piiRedacted: false,
-            });
+        logOperation({
+          operation: action,
+          tier: "on-device",
+          model: "gemini-nano",
+          noteTitle: note.title || "Untitled Note",
+          noteId: note.id,
+          latencyMs,
+          inputBytes: rawText.length * 2,
+          piiRedacted: false,
+        });
 
-            toast.success(
-              action === "expand"
-                ? "Expansion drafted locally (Gemini Nano)"
-                : `Translated to ${targetLanguage} locally`
-            );
-            return;
-          }
-        } catch {
-          // Proceed to sanitized Firebase AI Logic hybrid endpoint
-        }
+        toast.success(
+          action === "expand"
+            ? "Expansion drafted locally (Gemini Nano)"
+            : `Translated to ${targetLanguage} locally`
+        );
+        return;
       }
 
       // 2. Sanitized Hybrid Cloud / Deterministic Fallback Endpoint
