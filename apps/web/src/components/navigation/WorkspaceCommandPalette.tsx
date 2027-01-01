@@ -130,6 +130,7 @@ export function WorkspaceCommandPalette() {
       { id: "nav-graph", title: "Knowledge Graph", path: "/graph", meta: "03" },
       { id: "nav-flashcards", title: "Flashcards", path: "/flashcards", meta: "04" },
       { id: "nav-dashboard", title: "Dashboard", path: "/dashboard", meta: "05" },
+      { id: "nav-privacy", title: tp.privacyTitle, path: "/privacy", meta: "06" },
     ];
 
     routes.forEach((r) => {

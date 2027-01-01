@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/api-guard";
-
-export interface ClipItem {
-  id: string;
-  text: string;
-  sourceUrl?: string;
-  sourceTitle: string;
-  tags: string[];
-  summary?: string;
-  createdAt: string;
-}
+import {
+  pruneExpiredClipsSlots,
+  readVaultClips,
+  writeVaultClips,
+  type ClipItem,
+} from "@/lib/clips-relay";
 
 const PUBLIC_SEED_CLIPS: ClipItem[] = [
   {
@@ -32,25 +28,8 @@ const PUBLIC_SEED_CLIPS: ClipItem[] = [
   },
 ];
 
-interface VaultRelaySlot {
-  clips: ClipItem[];
-  updatedAtMs: number;
-}
-
-// Per-vault isolated relay map keyed strictly by X-Vault-Token (never shared across visitors)
-const isolatedVaultBuffers = new Map<string, VaultRelaySlot>();
-const SLOT_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 const MAX_CLIPS_PER_VAULT = 50;
 const MAX_CLIP_TEXT_CHARS = 16_000;
-
-function pruneExpiredSlots() {
-  const now = Date.now();
-  for (const [token, slot] of isolatedVaultBuffers.entries()) {
-    if (now - slot.updatedAtMs > SLOT_TTL_MS) {
-      isolatedVaultBuffers.delete(token);
-    }
-  }
-}
 
 function getValidatedVaultToken(req: NextRequest): string | null {
   const raw = req.headers.get("x-vault-token")?.trim();
@@ -69,7 +48,9 @@ function buildCorsHeaders(req: NextRequest): Record<string, string> {
     origin.startsWith("http://127.0.0.1:");
 
   return {
-    "Access-Control-Allow-Origin": isAllowedOrigin ? origin : "https://brain.tinonurcahya.dev",
+    "Access-Control-Allow-Origin": isAllowedOrigin
+      ? origin
+      : "https://brain.tinonurcahya.dev",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, X-Vault-Token",
     Vary: "Origin",
@@ -85,7 +66,7 @@ export async function OPTIONS(req: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const corsHeaders = buildCorsHeaders(request);
-  const rateLimited = enforceRateLimit(request, "clips-post", 30);
+  const rateLimited = await enforceRateLimit(request, "clips-post", 30);
   if (rateLimited) return rateLimited;
 
   try {
@@ -117,12 +98,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    pruneExpiredSlots();
+    pruneExpiredClipsSlots();
 
     const clip: ClipItem = {
-      id: typeof body.id === "string" && body.id ? body.id : `clip-${Date.now()}`,
+      id:
+        typeof body.id === "string" && body.id
+          ? body.id
+          : `clip-${Date.now()}`,
       text: body.text.trim(),
-      sourceUrl: typeof body.sourceUrl === "string" ? body.sourceUrl.slice(0, 2048) : "",
+      sourceUrl:
+        typeof body.sourceUrl === "string" ? body.sourceUrl.slice(0, 2048) : "",
       sourceTitle:
         typeof body.sourceTitle === "string" && body.sourceTitle.trim()
           ? body.sourceTitle.trim().slice(0, 240)
@@ -137,16 +122,13 @@ export async function POST(request: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    const existing = isolatedVaultBuffers.get(vaultToken)?.clips || [];
+    const existing = await readVaultClips(vaultToken);
     const deduped = [clip, ...existing.filter((c) => c.id !== clip.id)].slice(
       0,
       MAX_CLIPS_PER_VAULT
     );
 
-    isolatedVaultBuffers.set(vaultToken, {
-      clips: deduped,
-      updatedAtMs: Date.now(),
-    });
+    await writeVaultClips(vaultToken, deduped);
 
     return NextResponse.json(
       { success: true, clip, total: deduped.length },
@@ -162,12 +144,10 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   const corsHeaders = buildCorsHeaders(request);
-  pruneExpiredSlots();
+  pruneExpiredClipsSlots();
 
   const vaultToken = getValidatedVaultToken(request);
-  const privateClips = vaultToken
-    ? isolatedVaultBuffers.get(vaultToken)?.clips || []
-    : [];
+  const privateClips = vaultToken ? await readVaultClips(vaultToken) : [];
 
   const combined = [...privateClips, ...PUBLIC_SEED_CLIPS];
 

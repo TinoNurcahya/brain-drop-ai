@@ -2,9 +2,11 @@
  * BrainDrop AI — Dual Cloud Inference Engine
  * 1. Primary Production Server Path: Direct Google Gemini REST API via server-only GEMINI_API_KEY
  * 2. Hackathon Evaluator Path: Official Firebase AI Logic SDK (firebase/ai) when real Firebase credentials exist
- * 3. Instant Sovereign Fallback: Throws CloudAIUnconfiguredError in <1ms when neither key is set yet
+ * 3. Daily Cloud Quota Guard: Skips outbound cloud calls gracefully once AI_DAILY_BUDGET_LIMIT is reached
+ * 4. Instant Sovereign Fallback: Throws CloudAIUnconfiguredError in <1ms when neither key is set yet
  */
 import { getFirebaseApp, getCloudGenerativeModel } from "./firebase";
+import { consumeCloudDailyBudget } from "./api-guard";
 
 export interface FirebaseAIGenerateOptions {
   model?: string;
@@ -24,6 +26,18 @@ export class CloudAIUnconfiguredError extends Error {
   constructor() {
     super("Cloud AI credentials are not configured; using sovereign local engine.");
     this.name = "CloudAIUnconfiguredError";
+  }
+}
+
+export class CloudDailyBudgetExhaustedError extends Error {
+  public readonly dailyLimit: number;
+
+  constructor(dailyLimit: number) {
+    super(
+      `Daily Cloud AI budget (${dailyLimit} requests/day) reached; serving sovereign local fallback.`
+    );
+    this.name = "CloudDailyBudgetExhaustedError";
+    this.dailyLimit = dailyLimit;
   }
 }
 
@@ -119,6 +133,12 @@ export async function executeFirebaseAI(
 
   if (!geminiKey && !firebaseReady) {
     throw new CloudAIUnconfiguredError();
+  }
+
+  // Safeguard daily Cloud AI budget prior to any outbound network egress
+  const budget = await consumeCloudDailyBudget();
+  if (!budget.allowed) {
+    throw new CloudDailyBudgetExhaustedError(budget.limit);
   }
 
   // 1. Server-side GEMINI_API_KEY direct execution (most reliable for Vercel / Node SSR)

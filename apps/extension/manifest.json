@@ -3,6 +3,7 @@
   "name": "BrainDrop AI — Web Clipper",
   "version": "1.0.0",
   "description": "Privacy-first web clipper for BrainDrop AI. Save passages with source provenance locally and sync to your vault.",
+  "homepage_url": "https://brain.tinonurcahya.dev",
   "permissions": [
     "activeTab",
     "sidePanel",

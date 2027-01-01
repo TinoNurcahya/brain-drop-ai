@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { executeFirebaseAI } from "@/lib/firebase-ai";
+import {
+  executeFirebaseAI,
+  CloudDailyBudgetExhaustedError,
+} from "@/lib/firebase-ai";
 import { enforceRateLimit, MAX_AI_CONTENT_CHARS } from "@/lib/api-guard";
 import { sanitize } from "@braindrop/core";
 
@@ -21,6 +24,7 @@ interface AIAnalysisResponse {
   latencyMs: number;
   piiSanitized?: boolean;
   redactedEntitiesCount?: number;
+  budgetFallback?: boolean;
 }
 
 // Fallback heuristic analyzer when GEMINI_API_KEY is not set
@@ -75,7 +79,7 @@ function analyzeHeuristically(content: string, title?: string, existingTags: str
 }
 
 export async function POST(req: NextRequest) {
-  const rateLimited = enforceRateLimit(req, "ai-analyze");
+  const rateLimited = await enforceRateLimit(req, "ai-analyze");
   if (rateLimited) return rateLimited;
 
   const startTime = performance.now();
@@ -121,6 +125,7 @@ Do not output markdown codeblocks, only pure JSON.`;
     const promptText = `${systemPrompt}\n\nTitle: ${safeTitle}\n\nContent:\n${safeContent.slice(0, 8000)}`;
 
     // 1. Official Firebase AI Logic Runtime Execution
+    let budgetFallback = false;
     try {
       const fbResult = await executeFirebaseAI(promptText, {
         model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
@@ -150,8 +155,10 @@ Do not output markdown codeblocks, only pure JSON.`;
           // JSON parsing failed, proceed to fallback
         }
       }
-    } catch {
-      // Firebase AI call gracefully falls back to local heuristic
+    } catch (err) {
+      if (err instanceof CloudDailyBudgetExhaustedError) {
+        budgetFallback = true;
+      }
     }
 
     // Heuristic Fallback
@@ -165,6 +172,7 @@ Do not output markdown codeblocks, only pure JSON.`;
       latencyMs,
       piiSanitized: piiDetected,
       redactedEntitiesCount: totalRedacted,
+      ...(budgetFallback ? { budgetFallback: true } : {}),
     };
 
     return NextResponse.json(result);

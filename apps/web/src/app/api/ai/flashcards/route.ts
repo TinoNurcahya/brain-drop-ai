@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { executeFirebaseAI } from "@/lib/firebase-ai";
+import {
+  executeFirebaseAI,
+  CloudDailyBudgetExhaustedError,
+} from "@/lib/firebase-ai";
 import { enforceRateLimit, MAX_AI_CONTENT_CHARS } from "@/lib/api-guard";
 import { sanitize } from "@braindrop/core";
 
@@ -63,7 +66,7 @@ function extractHeuristicFlashcards(
 }
 
 export async function POST(req: NextRequest) {
-  const rateLimited = enforceRateLimit(req, "ai-flashcards");
+  const rateLimited = await enforceRateLimit(req, "ai-flashcards");
   if (rateLimited) return rateLimited;
 
   try {
@@ -109,6 +112,7 @@ Do not include markdown wrappers, only pure JSON.`;
     const promptText = `${systemPrompt}\n\nNote Title: ${safeTitle}\n\nContent:\n${safeContent.slice(0, 7000)}`;
 
     // 1. Official Firebase AI Logic Cloud Generation
+    let budgetFallback = false;
     try {
       const fbResult = await executeFirebaseAI(promptText, {
         model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
@@ -131,8 +135,10 @@ Do not include markdown wrappers, only pure JSON.`;
           }
         } catch {}
       }
-    } catch {
-      // Graceful fallback to heuristic
+    } catch (err) {
+      if (err instanceof CloudDailyBudgetExhaustedError) {
+        budgetFallback = true;
+      }
     }
 
     // Fallback to local heuristic extractor
@@ -144,6 +150,7 @@ Do not include markdown wrappers, only pure JSON.`;
       source: "local-heuristic",
       piiSanitized: piiDetected,
       redactedEntitiesCount: totalRedacted,
+      ...(budgetFallback ? { budgetFallback: true } : {}),
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Internal Error";

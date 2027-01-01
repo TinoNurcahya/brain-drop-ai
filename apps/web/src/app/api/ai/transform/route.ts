@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sanitize } from "@braindrop/core";
-import { executeFirebaseAI } from "@/lib/firebase-ai";
+import {
+  executeFirebaseAI,
+  CloudDailyBudgetExhaustedError,
+} from "@/lib/firebase-ai";
 import { enforceRateLimit, MAX_AI_CONTENT_CHARS } from "@/lib/api-guard";
 
 export const maxDuration = 60;
@@ -132,7 +135,7 @@ ${sentences.map((s) => `${s}.`).join(" ") || clean}${codeAppendix}`;
 }
 
 export async function POST(req: NextRequest) {
-  const rateLimited = enforceRateLimit(req, "ai-transform");
+  const rateLimited = await enforceRateLimit(req, "ai-transform");
   if (rateLimited) return rateLimited;
 
   const startTime = performance.now();
@@ -194,6 +197,7 @@ Title: ${safeTitle}
 Note Content:
 ${safeContent.slice(0, 7000)}`;
 
+    let budgetFallback = false;
     try {
       const fbResult = await executeFirebaseAI(promptText, {
         model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
@@ -212,8 +216,10 @@ ${safeContent.slice(0, 7000)}`;
           redactedEntitiesCount,
         });
       }
-    } catch {
-      // Gracefully fall back to deterministic local transform when API key is unconfigured
+    } catch (err) {
+      if (err instanceof CloudDailyBudgetExhaustedError) {
+        budgetFallback = true;
+      }
     }
 
     const fallbackOutput =
@@ -232,6 +238,7 @@ ${safeContent.slice(0, 7000)}`;
       latencyMs,
       piiSanitized,
       redactedEntitiesCount,
+      ...(budgetFallback ? { budgetFallback: true } : {}),
     });
   } catch (err: unknown) {
     const message =

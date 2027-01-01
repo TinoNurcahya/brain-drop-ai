@@ -1,5 +1,5 @@
-// BrainDrop AI — Sovereign Offline App Shell Service Worker (v2)
-const CACHE_VERSION = "braindrop-shell-v2";
+// BrainDrop AI — Sovereign Offline App Shell Service Worker (v3)
+const CACHE_VERSION = "braindrop-shell-v3";
 const APP_SHELL_URLS = [
   "/",
   "/notes",
@@ -8,6 +8,7 @@ const APP_SHELL_URLS = [
   "/flashcards",
   "/dashboard",
   "/demo",
+  "/privacy",
   "/icon.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

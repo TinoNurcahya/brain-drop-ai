@@ -9,7 +9,7 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "node --no-warnings --experimental-strip-types --test tests/unit/sanitizer.test.ts tests/unit/url-safety.test.ts tests/unit/trash-and-formatters.test.ts tests/unit/zip-and-ai.test.ts",
+    "test": "node --no-warnings --experimental-strip-types --import ./tests/register-paths.mjs --test tests/unit/sanitizer.test.ts tests/unit/url-safety.test.ts tests/unit/trash-and-formatters.test.ts tests/unit/zip-and-ai.test.ts tests/integration/api-routes.test.ts tests/integration/extension-bundle.test.ts",
     "clean": "turbo run clean"
   },
   "devDependencies": {

@@ -59,6 +59,9 @@ export const WORKSPACE_COPY = {
         enterDemoTitle: "Launch 15-Note Demo Sandbox",
         enterDemoSub:
           "Load Persona Arya evaluation corpus without losing your vault",
+        privacyTitle: "Privacy Policy & Data Sovereignty",
+        privacySub:
+          "Inspect local IndexedDB storage, 8-class PII redaction, and Chrome MV3 permissions",
         semanticSub: "Semantic vault match",
         localVaultSub: "Local vault",
         matchMeta: (pct: number) => `${pct}% match`,
@@ -338,6 +341,86 @@ export const WORKSPACE_COPY = {
       exportZipBtn: "Export Archive (.zip)",
       importBackupBtn: "Import Backup (.json / .md)",
       importing: "Restoring...",
+      privacyLink: "Privacy Policy & Extension Permissions",
+    },
+    privacy: {
+      heading: "Privacy Policy & Data Sovereignty",
+      sub: "How BrainDrop AI and the BrainDrop Web Clipper (Chrome Manifest V3) handle your manuscripts, web excerpts, and hybrid AI processing.",
+      updatedMeta: "Effective: January 2027 · Apache-2.0 Open Source",
+      backDashboard: "Telemetry Ledger",
+      openNotes: "Open Notes",
+      sections: [
+        {
+          num: "01",
+          title: "Local-First Storage & Zero Account Wall",
+          paragraphs: [
+            "BrainDrop AI operates without mandatory user accounts, tracking pixels, or centralized cloud databases. By default, every manuscript note, clipped passage, Leitner study card, 30-day Trash item, and telemetry record lives exclusively inside your own browser storage.",
+            "On the web workspace, data is stored in browser IndexedDB (braindrop_sovereign_vault). Inside the Chrome Extension, captured excerpts are queued locally in chrome.storage.local and transferred directly to your open BrainDrop tab over a same-origin browser message bridge.",
+          ],
+        },
+        {
+          num: "02",
+          title: "On-Device Silicon vs. Sanitized Cloud AI",
+          paragraphs: [
+            "Routine operations — including auto-tagging, quick summarization, ELI5 simplification, hybrid conceptual search, and Chrome 138+ native translation — run locally inside browser memory via Chrome Built-in AI (Gemini Nano) or deterministic TypeScript indices with zero network bytes transmitted.",
+            "Cloud inference (Google Gemini 3.8 Flash) is invoked only when you explicitly trigger cross-document Synthesis, analytical Expansion, translation fallback, or AI Flashcard drafting. Before any text leaves your browser or server boundary, @braindrop/core deterministically redacts 8 classes of sensitive identifiers: standalone cloud tokens, Bearer JWTs, key-value API secrets, email addresses, payment card numbers, National IDs (NIK/SSN), phone numbers, and IPv4 addresses.",
+          ],
+        },
+        {
+          num: "03",
+          title: "Chrome Extension (Manifest V3) Permissions",
+          paragraphs: [
+            "The BrainDrop AI — Web Clipper extension requests only the minimum browser capabilities required to capture user-selected passages with source provenance:",
+          ],
+        },
+        {
+          num: "04",
+          title: "Temporary Relay & SSRF Network Safeguards",
+          paragraphs: [
+            "When syncing pending extension clips over HTTP (/api/clips), your browser pairs privately using a random client-generated X-Vault-Token header. Relay buffers expire automatically within 12 hours and are never shared across visitors. When extracting public articles via /api/clips/scrape, strict SSRF filters block loopback, RFC-1918 private networks, and cloud metadata IPs.",
+          ],
+        },
+        {
+          num: "05",
+          title: "Retention, Full Portability & Deletion Control",
+          paragraphs: [
+            "Deleted notes and flashcards remain recoverable in your local Trash for 30 days before automatic permanent purge (or immediate removal via Empty Trash). You can export your entire vault at any time as Markdown (.md), Obsidian-compatible Archive (.zip), lossless Snapshot (.json), or Audit Log (.csv) from the Dashboard, or wipe all data instantaneously by clearing site storage / uninstalling the extension.",
+            "BrainDrop AI never sells, rents, monetizes, or shares user manuscripts or browsing excerpts with advertisers, data brokers, or third parties.",
+          ],
+        },
+      ],
+      permTableHeaders: {
+        permission: "Permission",
+        purpose: "Strict Functional Scope",
+      },
+      permissions: [
+        {
+          code: "activeTab",
+          desc: "Reads the current page title and URL strictly when you explicitly clip a highlighted passage or save from the popup.",
+        },
+        {
+          code: "contextMenus",
+          desc: 'Registers the right-click "Clip to BrainDrop" action on text selections.',
+        },
+        {
+          code: "sidePanel",
+          desc: "Displays your locally stored web clips alongside your reading workflow.",
+        },
+        {
+          code: "storage",
+          desc: "Stores clipped excerpts, sync status, and your preferred vault endpoint inside chrome.storage.local.",
+        },
+        {
+          code: "content_scripts",
+          desc: 'Renders the sharp "B Clip to BrainDrop" selection trigger and pairs clips directly with your open BrainDrop tab.',
+        },
+        {
+          code: "host_permissions",
+          desc: "Restricted strictly to brain.tinonurcahya.dev (and localhost in developer builds) to sync paired clips.",
+        },
+      ],
+      contactLine:
+        "Open-source repository & issue tracker: github.com/TinoNurcahya/brain-drop-ai",
     },
   },
   id: {
@@ -398,6 +481,9 @@ export const WORKSPACE_COPY = {
         enterDemoTitle: "Buka Demo Sandbox 15 Catatan",
         enterDemoSub:
           "Muat korpus evaluasi Persona Arya tanpa menghapus vault pribadimu",
+        privacyTitle: "Kebijakan Privasi & Kedaulatan Data",
+        privacySub:
+          "Pelajari penyimpanan IndexedDB lokal, redaksi 8 kelas PII, dan izin Chrome MV3",
         semanticSub: "Cocok secara semantik",
         localVaultSub: "Vault lokal",
         matchMeta: (pct: number) => `${pct}% cocok`,
@@ -675,6 +761,86 @@ export const WORKSPACE_COPY = {
       exportZipBtn: "Ekspor Arsip (.zip)",
       importBackupBtn: "Impor Backup (.json / .md)",
       importing: "Memulihkan...",
+      privacyLink: "Kebijakan Privasi & Izin Ekstensi",
+    },
+    privacy: {
+      heading: "Kebijakan Privasi & Kedaulatan Data",
+      sub: "Bagaimana BrainDrop AI dan ekstensi BrainDrop Web Clipper (Chrome Manifest V3) mengelola manuskrip, kutipan web, serta pemrosesan AI hibridamu.",
+      updatedMeta: "Berlaku: Januari 2027 · Sumber Terbuka Apache-2.0",
+      backDashboard: "Buku Besar Telemetri",
+      openNotes: "Buka Notes",
+      sections: [
+        {
+          num: "01",
+          title: "Penyimpanan Lokal Utama Tanpa Paksaan Akun",
+          paragraphs: [
+            "BrainDrop AI berjalan tanpa paksaan registrasi akun, tanpa piksel pelacak iklan, dan tanpa penguncian database cloud terpusat. Secara bawaan, seluruh catatan manuskrip, kutipan web, kartu belajar Leitner, item Trash 30 hari, serta catatan telemetri tersimpan sepenuhnya di dalam perambanmu sendiri.",
+            "Pada aplikasi web, data disimpan di IndexedDB peramban (braindrop_sovereign_vault). Pada Ekstensi Chrome, kutipan disimpan secara lokal di chrome.storage.local dan dikirim langsung ke tab BrainDrop milikmu melalui jembatan pesan same-origin.",
+          ],
+        },
+        {
+          num: "02",
+          title: "AI Lokal di Perangkat vs. Cloud AI Tersensor",
+          paragraphs: [
+            "Operasi rutin — meliputi penandaan tag otomatis, ringkasan cepat, penyederhanaan ELI5, pencarian konseptual hibrida, serta penerjemahan bawaan Chrome 138+ — dieksekusi di memori peramban melalui Chrome Built-in AI (Gemini Nano) atau indeks TypeScript deterministik dengan nol byte data keluar.",
+            "Inferensi cloud (Google Gemini 3.8 Flash) hanya dipanggil saat kamu secara eksplisit menjalankan Sintesis lintas-catatan, Ekspansi analitis, fallback terjemahan, atau pembuatan draf Flashcard. Sebelum teks meninggalkan batas klien/server, @braindrop/core secara deterministik menyensor 8 kelas data sensitif: token cloud mandiri, Bearer JWT, secret/API key, alamat email, nomor kartu pembayaran, NIK/SSN, nomor telepon, dan alamat IPv4.",
+          ],
+        },
+        {
+          num: "03",
+          title: "Izin Ekstensi Chrome (Manifest V3)",
+          paragraphs: [
+            "Ekstensi BrainDrop AI — Web Clipper hanya meminta izin peramban minimum yang dibutuhkan untuk menyimpan kutipan pilihan pengguna beserta sumber aslinya:",
+          ],
+        },
+        {
+          num: "04",
+          title: "Relay Sementara & Pengaman Jaringan SSRF",
+          paragraphs: [
+            "Saat menyinkronkan antrean klip ekstensi melalui HTTP (/api/clips), perambanmu dipasangkan secara privat memakai header acak X-Vault-Token yang dibuat di klien. Buffer relay kedaluwarsa otomatis dalam 12 jam dan tidak pernah dibagi antar-pengunjung. Saat mengekstrak artikel publik melalui /api/clips/scrape, filter SSRF ketat memblokir loopback, jaringan privat RFC-1918, dan IP metadata cloud.",
+          ],
+        },
+        {
+          num: "05",
+          title: "Retensi, Portabilitas Penuh & Kendali Penghapusan",
+          paragraphs: [
+            "Catatan dan kartu belajar yang dihapus tetap dapat dipulihkan di Trash lokal selama 30 hari sebelum dihapus permanen otomatis (atau dihapus seketika lewat tombol Kosongkan Trash). Kamu dapat mengekspor seluruh vault kapan saja dalam format Markdown (.md), Arsip kompatibel Obsidian (.zip), Snapshot utuh (.json), atau Log Audit (.csv) dari Dashboard, maupun menghapus seluruh data seketika dengan membersihkan penyimpanan situs / mencopot ekstensi.",
+            "BrainDrop AI tidak pernah menjual, menyewakan, memonetisasi, atau membagikan manuskrip maupun kutipan bacaan pengguna kepada pengiklan, pialang data, atau pihak ketiga mana pun.",
+          ],
+        },
+      ],
+      permTableHeaders: {
+        permission: "Izin Browser",
+        purpose: "Cakupan Fungsional Ketat",
+      },
+      permissions: [
+        {
+          code: "activeTab",
+          desc: "Membaca judul dan URL halaman aktif hanya saat kamu menekan tombol klip pada teks yang disorot atau menyimpan dari popup.",
+        },
+        {
+          code: "contextMenus",
+          desc: 'Mendaftarkan menu klik kanan "Clip to BrainDrop" pada seleksi teks.',
+        },
+        {
+          code: "sidePanel",
+          desc: "Menampilkan daftar klip lokal secara berdampingan dengan alur membacamu.",
+        },
+        {
+          code: "storage",
+          desc: "Menyimpan kutipan teks, status sinkronisasi, dan pilihan target vault di dalam chrome.storage.local.",
+        },
+        {
+          code: "content_scripts",
+          desc: 'Menampilkan tombol aksi "B Clip to BrainDrop" saat teks disorot serta menyalurkan klip langsung ke tab BrainDrop milikmu.',
+        },
+        {
+          code: "host_permissions",
+          desc: "Dibatasi khusus ke brain.tinonurcahya.dev (serta localhost pada build pengembang) untuk sinkronisasi klip terisolasi.",
+        },
+      ],
+      contactLine:
+        "Repositori sumber terbuka & pelacak isu: github.com/TinoNurcahya/brain-drop-ai",
     },
   },
 } as const;

@@ -289,6 +289,8 @@
     <textarea
       class="quick-clip"
       id="quick-clip"
+      name="quickClip"
+      aria-label="Quick passage note"
       placeholder="Write a quick passage, or highlight text on any webpage to clip with source provenance..."
     ></textarea>
 
@@ -310,7 +312,7 @@
 
     <div class="endpoint-row">
       <label for="endpoint-select" class="endpoint-label">Sync target</label>
-      <select id="endpoint-select" class="endpoint-select">
+      <select id="endpoint-select" name="syncEndpoint" class="endpoint-select">
         <option value="">Auto (Live / Localhost)</option>
         <option value="https://brain.tinonurcahya.dev">brain.tinonurcahya.dev</option>
         <option value="http://localhost:3000">localhost:3000</option>
@@ -322,9 +324,11 @@
 
   <footer class="footer">
     <a id="open-vault-link" href="https://brain.tinonurcahya.dev/notes" target="_blank" rel="noopener noreferrer">
-      Open BrainDrop Workspace ↗
+      Open Workspace ↗
     </a>
-    <span class="footer-meta">0 B telemetry</span>
+    <a href="https://brain.tinonurcahya.dev/privacy" target="_blank" rel="noopener noreferrer" class="footer-meta">
+      Privacy · 0 B telemetry
+    </a>
   </footer>
 
   <script src="popup.js"></script>

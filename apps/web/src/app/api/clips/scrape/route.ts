@@ -90,7 +90,7 @@ async function fetchWithSafeRedirects(initialUrl: string): Promise<{
 }
 
 export async function POST(req: NextRequest) {
-  const rateLimited = enforceRateLimit(req, "clips-scrape", 20);
+  const rateLimited = await enforceRateLimit(req, "clips-scrape", 20);
   if (rateLimited) return rateLimited;
 
   try {

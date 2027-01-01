@@ -878,13 +878,22 @@ export default function DashboardPage() {
         aria-label="Data sovereignty and portable backup"
         className="mt-10 pt-8 sm:pt-10 border-t border-[var(--border)] grid grid-cols-1 lg:grid-cols-12 gap-6 items-start lg:items-end"
       >
-        <div className="lg:col-span-6 space-y-2">
+        <div className="lg:col-span-6 space-y-2.5">
           <h2 className="font-serif text-2xl font-normal text-[var(--text-primary)]">
             {td.backupHeading}
           </h2>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
             {td.backupSub}
           </p>
+          <div className="pt-0.5">
+            <Link
+              href="/privacy"
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 underline underline-offset-4 transition-colors"
+            >
+              <span>{td.privacyLink}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
 
         <div className="lg:col-span-6 flex flex-wrap lg:justify-end items-center gap-2.5">
